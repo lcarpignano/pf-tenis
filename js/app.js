@@ -232,6 +232,7 @@ function rxLine(it) {
 
 function tags(it, week) {
   let t = '';
+  if (it.ss) t += `<span class="tag ss">${esc(it.ss)}</span>`;
   if (it.isNew) t += '<span class="tag new">Ajuste</span>';
   if (it.conditional) t += `<span class="tag cond">Si ${esc(it.conditional.toLowerCase())} OK</span>`;
   if (it.optional) t += '<span class="tag opt">Opcional</span>';
@@ -307,7 +308,9 @@ function itemCard(it, week, sid, log) {
 
   const doneSets = (e?.sets || []).filter((x) => x.done).length;
   const complete = it.track === 'session' || it.track === 'interval' ? !!e?.done : doneSets >= it.sets;
-  const foot = it.rest > 0 ? `<div class="ex-foot"><button class="ghost-btn" data-a="rest" data-item="${it.id}">${CLOCK}Descanso ${fmtRest(it.rest)}</button>${it.track !== 'session' && it.track !== 'interval' ? `<button class="ghost-btn" data-a="addset" data-item="${it.id}">+ Serie</button>` : ''}</div>` : '';
+  const restBtn = it.rest > 0 ? `<button class="ghost-btn" data-a="rest" data-item="${it.id}">${CLOCK}Descanso ${fmtRest(it.rest)}</button>` : '';
+  const addBtn = (it.rest > 0 || it.ss) && it.track !== 'session' && it.track !== 'interval' ? `<button class="ghost-btn" data-a="addset" data-item="${it.id}">+ Serie</button>` : '';
+  const foot = restBtn || addBtn ? `<div class="ex-foot">${restBtn}${addBtn}</div>` : '';
 
   return `<article class="ex${complete ? ' complete' : ''}${it.optional ? ' optional' : ''}" data-item="${it.id}">
     <header><h3>${esc(it.name)}</h3><div class="tags">${tags(it, week)}</div></header>

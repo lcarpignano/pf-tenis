@@ -68,6 +68,7 @@ body.has-timer .page { padding-bottom: calc(var(--safe-bottom) + var(--tabbar-h)
 .tag.new { background: var(--accent-soft); color: var(--accent); }
 .tag.cond { background: #3a2a12; color: #ffc46b; }
 .tag.opt { background: var(--surface-3); color: var(--muted); }
+.tag.ss { background: #1d2f45; color: #8cc4ff; font-variant-numeric: tabular-nums; }
 
 .banner {
   display: grid; gap: 4px; background: var(--accent-soft); border: 1px solid #3b4a17; color: #e7f3b6;

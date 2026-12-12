@@ -34,7 +34,7 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
 
 | Sesión | Día sugerido | Contenido |
 |---|---|---|
-| Fuerza tren inferior + potencia | Lunes | Pogo jumps, saltos, aceleraciones, trap bar 4×5, bulgarian 3×6, **Nordic curl**, gemelos a una pierna, sóleo, Copenhagen, core |
+| Fuerza tren inferior + potencia | Lunes | Pogo jumps, saltos, aceleraciones, trap bar 4×5, bulgarian 3×6, **Nordic curl** y superseries: gemelos a una pierna + dead bug/Pallof, sóleo + Copenhagen |
 | Tenis · sesión 1 | Martes | Activación pre-tenis (split-step, desplazamientos, red) + tenis intenso 90 min |
 | Tren superior + core | Miércoles | **Balón medicinal rotacional**, remo, pulldown, press (opcional), face pull, rotación externa, core |
 | Recuperación activa (opcional) | Jueves | Bici suave zona 2 o movilidad |
