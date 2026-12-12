@@ -17,7 +17,7 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
   - timer rápido y cronómetro.
 
   Tiene pitidos en los últimos 3 s, ±15 s, pausa, saltar fase y una vista a pantalla completa para verlo de lejos. Mantiene la pantalla encendida durante la sesión y sigue exacto aunque recargues la app.
-- **Sugerencia de carga por RPE** en los ejercicios principales (trap bar, bulgarian, remo y pulldown). Usa la última semana registrada:
+- **Sugerencia de carga por RPE** en los ejercicios principales (trap bar, bulgarian, bench press, push press, remo y pulldown). Usa la última semana registrada:
   - si todas las series quedaron en RPE ≤ 7, sube (trap bar +5 kg, el resto +2,5 kg);
   - con RPE 8, repite la carga;
   - con RPE ≥ 9, reps incompletas o dolor ≥ 4, baja (≈5%, como mínimo un escalón).
@@ -34,9 +34,9 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
 
 | Sesión | Día sugerido | Contenido |
 |---|---|---|
-| Fuerza tren inferior + potencia | Lunes | Pogo jumps, saltos, aceleraciones, trap bar 4×5, bulgarian 3×6, **Nordic curl** y superseries: gemelos a una pierna + dead bug/Pallof, sóleo + Copenhagen |
+| Fuerza tren inferior + potencia | Lunes | Pogo jumps, saltos (alternados), aceleraciones y superseries: trap bar 4×5 + push ups, bulgarian 3×6 + pull ups, **Nordic curl** + core, trío gemelos + Copenhagen + sóleo (≈60 min) |
 | Tenis · sesión 1 | Martes | Activación pre-tenis (split-step, desplazamientos, red) + tenis intenso 90 min |
-| Tren superior + core | Miércoles | **Balón medicinal rotacional**, remo, pulldown, press (opcional), face pull, rotación externa, core |
+| Fuerza tren superior + core | Miércoles | **Balón medicinal rotacional** + rotación externa, superseries push press + pulldown, bench press 4×5 + remo, dips + face pull, core (≈50 min) |
 | Recuperación activa (opcional) | Jueves | Bici suave zona 2 o movilidad |
 | Tenis · sesión 2 | Viernes | Activación pre-tenis + tenis intenso 90 min |
 | Norwegian 4×4 | Sábado | 4×4 en bici (3–4 intervalos según la semana) |

@@ -47,6 +47,7 @@ function hitBands(weeks, x, tips) {
 export function lineChart({ id, title, unit, plan = null, real, current = null, minSpan = 10, empty = 'Todavía sin registros' }) {
   const weeks = real.length;
   const vals = [...real, ...(plan || [])].filter((v) => v != null);
+  if (!vals.length) vals.push(0, minSpan);
   const hasReal = real.some((v) => v != null);
   let vmin = Math.min(...vals);
   let vmax = Math.max(...vals);
