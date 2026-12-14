@@ -5,7 +5,7 @@ import { startTimer, stopTimer, onTimer, restoreTimer, active as activeTimer, wa
 import { lineChart, barChart, wireCharts } from './charts.js';
 
 const view = document.getElementById('view');
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 
 // ---------- Utilidades ----------
 
@@ -389,7 +389,14 @@ function renderSession(week, sid) {
 
   let status = '';
   if (log?.finishedAt) status = `<div class="status done">${CHECK} Sesión terminada · ${dayShort(log.date)}</div>`;
-  else if (running) status = `<div class="status live"><span class="dot"></span>En curso · <b class="elapsed">${fmtClock(Date.now() - log.startedAt)}</b><button class="mini-btn" data-a="sw">${CLOCK}</button></div>`;
+  // Barra fija arriba mientras la sesión está en curso: tiempo total y cronómetro siempre a mano.
+  else if (running)
+    status = `<div class="status live">
+      <span class="dot"></span>
+      <span class="live-txt"><b>${esc(s.short || s.title)}</b>En curso</span>
+      <b class="elapsed">${fmtClock(Date.now() - log.startedAt)}</b>
+      <button class="mini-btn" data-a="sw" aria-label="Abrir cronómetro">${CLOCK}</button>
+    </div>`;
   else status = `<button class="btn primary block start" data-a="start">${PLAY} Empezar sesión</button>`;
 
   view.innerHTML = `<div class="page session-page">
