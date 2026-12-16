@@ -5,11 +5,12 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
 
 ## Qué hace
 
-- **Plan completo de 8 semanas**: 5 sesiones por semana más una recuperación opcional, con series, repeticiones, carga objetivo, descanso e indicaciones por ejercicio. La semana 8 es de descarga.
-- **Sesiones sin día fijo**: cada sesión tiene un día sugerido, pero se registra en la fecha real en que entrenás. Por defecto es hoy y se puede cambiar, también para cargar una sesión pasada. Así el tren inferior puede ir un lunes una semana y un martes la siguiente.
-- **Hoy**: muestra la semana del plan, un calendario con lo que entrenaste cada día y las sesiones pendientes para elegir cuál hacer.
-- **Aviso de carga**: si una sesión intensa (tren inferior, tenis o 4×4) deja 3 días intensos seguidos, o cae el mismo día que otra intensa, la app lo avisa y sugiere algo liviano.
-- **Registro por serie**: kg, reps y RPE (✓ guarda la carga objetivo si no escribiste nada). Minutos y RPE para tenis y bici; intervalos y FC para el 4×4; cm para el salto horizontal. Al cerrar la sesión: RPE, dolor (0–10), sueño, duración y notas.
+- **Plan de 8 semanas** con series, repeticiones, carga objetivo, descanso e indicaciones por ejercicio. La semana 8 es de descarga.
+- **Workouts libres**: cada día elegís qué hacer. Puede haber dos o más en un día, o el mismo varias veces en la semana. Se pueden planificar para más adelante o cargar días pasados. Cada registro usa las cargas de la semana de su fecha; desde **Plan** también se puede usar otra semana.
+- **Metas semanales**: 1 tren inferior, 1 tren superior, 2 de tenis (entrenamiento o partido) y 1 de 4×4. Son una guía.
+- **Aviso de carga**: si un workout intenso (tren inferior, tenis o 4×4) deja 3 días intensos seguidos, o cae el mismo día que otro intenso, la app lo avisa.
+- **Info por ejercicio** (botón ⓘ): por qué está en el plan, qué buscamos, cómo hacerlo, qué evitar y alternativas.
+- **Registro por serie**: kg, reps y RPE (✓ guarda la carga objetivo si no escribiste nada). Tenis: minutos y RPE; los partidos suman resultado y ganado/perdido. 4×4: intervalos y FC. Pliometría: cm del mejor salto. Al cerrar: RPE, dolor (0–10), sueño, duración y notas.
 - **Timer integrado**:
   - descanso automático al marcar una serie, con el tiempo de ese ejercicio;
   - series cronometradas, también por lado (Copenhagen: lado 1 → cambio → lado 2 → descanso);
@@ -17,41 +18,46 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
   - timer rápido y cronómetro.
 
   Tiene pitidos en los últimos 3 s, ±15 s, pausa, saltar fase y una vista a pantalla completa para verlo de lejos. Mantiene la pantalla encendida durante la sesión y sigue exacto aunque recargues la app.
-- **Sugerencia de carga por RPE** en los ejercicios principales (trap bar, bulgarian, bench press, push press, remo y pulldown). Usa la última semana registrada:
+- **Sugerencia de carga por RPE** en los ejercicios principales (trap bar, clean & jerk, bulgarian, bench press, push press, remo y pulldown). Mira la última vez que lo hiciste:
   - si todas las series quedaron en RPE ≤ 7, sube (trap bar +5 kg, el resto +2,5 kg);
   - con RPE 8, repite la carga;
-  - con RPE ≥ 9, reps incompletas o dolor ≥ 4, baja (≈5%, como mínimo un escalón).
+  - con RPE ≥ 9, reps incompletas o dolor ≥ 4, baja (≈5%, como mínimo un escalón);
+  - si la última vez fue en la misma semana, repite la carga.
 - **Progreso**:
   - meta del plan contra carga real por semana;
   - mejor salto horizontal;
   - carga semanal (RPE × minutos);
-  - adherencia;
+  - metas cumplidas y partidos;
   - historial.
-- **Datos**: se guardan en el dispositivo. Exportar a CSV (con las columnas de la hoja “Registro” original) y backup/restauración en JSON.
+- **Datos**: se guardan en el dispositivo. Exportar a CSV (columnas de la hoja “Registro” original, más el workout) y backup/restauración en JSON.
 - Funciona **sin conexión** (service worker).
 
 ## El plan (versión ajustada)
 
-| Sesión | Día sugerido | Contenido |
+| Workout | Día sugerido | Contenido |
 |---|---|---|
-| Fuerza tren inferior + potencia | Lunes | Pogo jumps, saltos (alternados), aceleraciones y superseries: trap bar 4×5 + push ups, bulgarian 3×6 + pull ups, **Nordic curl** + core, trío gemelos + Copenhagen + sóleo (≈60 min) |
-| Tenis · sesión 1 | Martes | Activación pre-tenis (split-step, desplazamientos, red) + tenis intenso 90 min |
-| Fuerza tren superior + core | Miércoles | **Balón medicinal rotacional** + rotación externa, superseries push press + pulldown, bench press 4×5 + remo, dips + face pull, core (≈50 min) |
+| Fuerza tren inferior + potencia | Lunes | Dos complejos pliométricos, **clean & jerk** desde colgado, y superseries: trap bar 3×5 + push ups, bulgarian 3×6 + pull ups, Nordic curl + core, trío gemelos + Copenhagen + sóleo (≈65 min) |
+| Tenis · entrenamiento | Martes | Minutos, RPE y notas |
+| Fuerza tren superior + core | Miércoles | Balón medicinal rotacional + rotación externa, superseries push press + pulldown, bench press 4×5 + remo, dips + face pull, core (≈50 min) |
 | Recuperación activa (opcional) | Jueves | Bici suave zona 2 o movilidad |
-| Tenis · sesión 2 | Viernes | Activación pre-tenis + tenis intenso 90 min |
+| Tenis · partido | Viernes | Activación de 8 min (opcional), resultado, minutos y RPE |
 | Norwegian 4×4 | Sábado | 4×4 en bici (3–4 intervalos según la semana) |
 
-El domingo es de descanso. Si cambiás los días, conviene evitar 3 días intensos seguidos, dejar el tren superior o la bici suave para el día siguiente a un día intenso y mantener un día de descanso completo por semana.
+**Pliometría combinada**
 
-Cambios respecto del plan original:
+- Complejo 1: pogos → saltos frontales → saltos laterales, sin pausa.
+- Complejo 2: rebotes laterales → salto lateral y frenada en una pierna → aceleración.
 
-1. **Nordic curl en lugar de peso muerto rumano**: una sola bisagra pesada el día antes del tenis y trabajo excéntrico de isquios.
-2. **Lanzamiento rotacional de balón medicinal**: potencia rotacional del tenis, a la altura de la cadera y solo si el hombro está indoloro.
-3. **Semana reordenada y flexible**: el orden sugerido evita 3 días intensos seguidos, y cada sesión se puede hacer el día que puedas. La agilidad del sábado pasa a la activación pre-tenis.
-4. **Accesorios que progresan**: Copenhagen 20 → 30 s, gemelos a una pierna + sóleo, pogo jumps.
-5. **Progresión por RPE**: la tabla de cargas queda como meta y la app sugiere el ajuste semanal.
+**Clean & jerk**: semanas 1–3 de técnica (2 clean + 1 push press); desde la 4, 1 clean + 1 jerk. Para hacerle lugar, el trap bar y los push ups pasaron de 4 a 3 series.
 
-El plan está en `js/plan.js`: cada campo puede ser un valor fijo o un array de 8 valores (uno por semana). Cada registro guarda la sesión (`sid`), la semana del plan (`week`) y la fecha real (`date`).
+Los cambios respecto del plan original están en la app, en **Ajustes → Guía del plan y cambios**.
+
+## Estructura
+
+- `js/plan.js`: workouts, ejercicios, metas semanales y guía. Cada campo puede ser un valor fijo o un array de 8 valores (uno por semana).
+- `js/info.js`: el contenido del botón ⓘ, por id de ejercicio. Si agregás un ejercicio, sumá su info acá.
+- `js/store.js`: datos. Cada registro es `{ id, sid, week, date, entries, … }` en `localStorage` (`pftenis.v2`). Los datos de la versión anterior (`pftenis.v1`) se convierten la primera vez y esa clave queda como respaldo.
+- `js/app.js`: pantallas y eventos. `js/timer.js`, `js/audio.js` y `js/charts.js`: timer, sonido y gráficos.
 
 ## Instalar en el iPhone
 
@@ -71,6 +77,6 @@ Abrí http://localhost:5288. El service worker solo se registra en HTTPS, así q
 
 ## Notas
 
-- Si agregás o renombrás archivos, actualizá `ASSETS` y subí la versión de `CACHE` en `sw.js`. Con un cambio de contenido alcanza con subir `CACHE`.
+- **Para publicar cualquier cambio, subí la versión de `CACHE` en `sw.js`**; si no, los teléfonos siguen con la versión anterior. Si agregás o renombrás archivos, actualizá también `ASSETS`.
 - En el iPhone, el sonido del timer funciona con la app en primer plano. iOS suspende la web con la pantalla bloqueada, por eso la app la mantiene encendida durante la sesión.
 - La vibración solo funciona en Android.

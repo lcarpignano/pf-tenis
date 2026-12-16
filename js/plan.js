@@ -25,62 +25,9 @@ export const DAYS = [
 
 const W = (...v) => v; // azúcar para arrays por semana
 
-// Activación antes del tenis (lo que antes era el sábado opcional de agilidad).
-const ACTIVACION = [
-  {
-    id: 'act_split',
-    block: 'Activación pre-tenis',
-    name: 'Split-step de reacción',
-    track: 'time',
-    sets: 3,
-    work: 15,
-    reps: '15 s',
-    load: 'Peso corporal',
-    rest: 30,
-    restLabel: '30 s',
-    cue: 'Split-step y primer paso explosivo ante un estímulo visual o de voz (podés usar SplitStep). Calidad, no volumen.',
-  },
-  {
-    id: 'act_lateral',
-    block: 'Activación pre-tenis',
-    name: 'Desplazamientos laterales + frenada',
-    track: 'time',
-    sets: 2,
-    work: 10,
-    reps: '10 s + 5 m',
-    load: 'Peso corporal',
-    rest: 45,
-    restLabel: '45 s',
-    cue: '10 s de desplazamiento lateral y aceleración de 5 m con frenada controlada.',
-  },
-  {
-    id: 'act_red',
-    block: 'Activación pre-tenis',
-    name: 'Aproximación a la red y recuperación',
-    track: 'check',
-    sets: 2,
-    reps: '1 repetición',
-    load: 'Peso corporal',
-    rest: 45,
-    restLabel: '45 s',
-    cue: 'Técnica fluida, sin dolor.',
-  },
-];
-
-const TENIS = {
-  id: 'tenis',
-  block: 'Tenis',
-  name: 'Tenis alta intensidad',
-  track: 'session',
-  sets: 1,
-  minutes: 90,
-  reps: '90 min',
-  load: '—',
-  cue: 'Registrá el esfuerzo de la sesión (RPE) y cómo terminaste.',
-};
-
-// Sesiones de cada semana. No están atadas a un día: `day` es solo el día sugerido.
-// Cada sesión se registra en la fecha real en que entrenás.
+// Workouts del plan. No están atados a un día ni a una cantidad fija por semana:
+// se eligen libremente cada día (2 o más por día, o el mismo varias veces en la semana).
+// `day` es solo el día sugerido. `items` son los ejercicios; su explicación está en info.js.
 export const SESSIONS = {
   inferior: {
     title: 'Fuerza tren inferior + potencia',
@@ -88,8 +35,9 @@ export const SESSIONS = {
     kind: 'gym',
     day: 'lun',
     intense: true,
-    est: 60,
-    note: 'Superseries: hacé una serie de 1, pasá a 2 (y a 3 en el trío), descansá y repetí. El tren superior va en los descansos largos del tren inferior.',
+    est: 65,
+    desc: 'Pliometría combinada, clean & jerk, trap bar, bulgarian, Nordic y pantorrilla.',
+    note: 'Primero lo explosivo, con descanso completo. Después superseries: hacé una serie de 1, pasá a 2 (y a 3 en el trío), descansá y repetí.',
     items: [
       {
         id: 'cal_lun',
@@ -105,54 +53,46 @@ export const SESSIONS = {
         cue: 'Preparar, no fatigar.',
       },
       {
-        id: 'pogo',
-        block: 'Potencia',
-        name: 'Pogo jumps (saltos de tobillo)',
-        track: 'check',
-        sets: 2,
-        reps: W('10', '10', '15', '15', '15', '15', '15', '10'),
-        load: 'Peso corporal',
-        rest: 45,
-        restLabel: '45 s',
-        cue: 'Rebotes cortos y rígidos de tobillo, mínimo tiempo de contacto. Es la base elástica del split-step.',
-        isNew: true,
-      },
-      {
         id: 'salto_h',
-        block: 'Potencia',
-        name: 'Saltos horizontales',
+        block: 'Pliometría combinada',
+        name: 'Complejo 1: pogo + frontal + lateral',
         track: 'distance',
         unit: 'cm',
-        sets: 3,
-        reps: '3 reps',
-        load: 'Peso corporal',
-        rest: 45,
-        restLabel: '45 s → saltos laterales',
-        cue: 'Máxima calidad; cortar si cae la distancia. Anotá el mejor salto de cada serie (cm). Alterná con los saltos laterales: cada patrón descansa unos 2 min igual.',
-      },
-      {
-        id: 'salto_l',
-        block: 'Potencia',
-        name: 'Saltos laterales',
-        track: 'check',
-        sets: 3,
-        reps: '4 por lado',
-        load: 'Peso corporal',
-        rest: 60,
-        restLabel: '60 s → saltos horizontales',
-        cue: 'Aterrizaje estable.',
-      },
-      {
-        id: 'acel',
-        block: 'Potencia',
-        name: 'Aceleraciones',
-        track: 'check',
-        sets: 3,
-        reps: '2 × 5–10 m',
+        sets: W(3, 3, 3, 3, 3, 3, 3, 2),
+        reps: W('8 pogos + 2 frontales + 2 laterales por lado', '8 pogos + 2 frontales + 2 laterales por lado', '10 pogos + 3 frontales + 3 laterales por lado', '10 pogos + 3 frontales + 3 laterales por lado', '10 pogos + 3 frontales + 3 laterales por lado', '10 pogos + 3 frontales (el último con giro de 90°) + 3 laterales por lado', '10 pogos + 3 frontales (el último con giro de 90°) + 3 laterales por lado', '8 pogos + 2 frontales + 2 laterales por lado'),
         load: 'Peso corporal',
         rest: 90,
-        restLabel: '60–120 s',
-        cue: 'Rápidas, técnica limpia.',
+        restLabel: '90 s',
+        cue: 'Todo en la misma serie, sin pausa: pogos → saltos frontales encadenados → saltos laterales de una pierna a la otra, frenando el último. Anotá el mejor salto frontal (cm).',
+      },
+      {
+        id: 'plio2',
+        block: 'Pliometría combinada',
+        name: 'Complejo 2: lateral reactivo + frenada + aceleración',
+        track: 'check',
+        sets: W(2, 2, 3, 3, 3, 3, 3, 2),
+        reps: W('4 rebotes + 1 frenada + 5 m, por lado', '4 rebotes + 1 frenada + 5 m, por lado', '6 rebotes + 1 frenada + 5 m, por lado', '6 rebotes + 1 frenada + 5 m, por lado', '6 rebotes + 1 frenada + 5 m, por lado', '6 rebotes + 1 frenada + 10 m, por lado', '6 rebotes + 1 frenada + 10 m, por lado', '4 rebotes + 1 frenada + 5 m, por lado'),
+        load: 'Peso corporal',
+        rest: 90,
+        restLabel: '90 s',
+        cue: 'Rebotes laterales cortos sobre una línea → salto lateral largo y frenada en una pierna → aceleración. Es el ciclo de un punto: rebotar, frenar, salir.',
+      },
+      {
+        id: 'oly',
+        block: 'Movimiento olímpico',
+        name: 'Clean & jerk (desde colgado)',
+        track: 'load',
+        main: true,
+        step: 2.5,
+        unit: 'kg',
+        sets: W(4, 4, 4, 4, 5, 5, 4, 3),
+        reps: W('2 clean + 1 push press', '2 clean + 1 push press', '2 clean + 1 push press', '1 clean + 1 jerk', '1 clean + 1 jerk', '1 clean + 1 jerk', '1 clean + 1 jerk', '1 clean + 1 push press'),
+        repsN: W(2, 2, 2, 1, 1, 1, 1, 1),
+        load: W('RPE 6 · técnica', 'RPE 6 · técnica', 'RPE 6–7', 'RPE 7', 'RPE 7', 'RPE 7', 'RPE 7', 'liviano, ≈70% de la semana 7'),
+        rest: 120,
+        restLabel: '2 min',
+        conditional: 'Hombro',
+        cue: 'Velocidad y técnica antes que peso: si la barra se frena, bajá la carga. Semanas 1–3 con push press; desde la 4, jerk si el hombro está bien. Si molesta, hacé solo el clean.',
       },
       {
         id: 'trapbar',
@@ -163,7 +103,7 @@ export const SESSIONS = {
         main: true,
         step: 5,
         unit: 'kg',
-        sets: 4,
+        sets: W(3, 3, 3, 3, 3, 3, 3, 2),
         reps: '5',
         repsN: 5,
         kg: W(120, 120, 125, 130, 130, 135, 135, 105),
@@ -178,7 +118,7 @@ export const SESSIONS = {
         ss: 'A2',
         name: 'Push ups',
         track: 'reps',
-        sets: W(4, 4, 4, 4, 4, 4, 4, 3),
+        sets: W(3, 3, 3, 3, 3, 3, 3, 2),
         reps: W('10', '10', '12', '12', '12', '15', '15', '10'),
         load: 'Peso corporal (lastre si sobran reps)',
         rest: 120,
@@ -229,7 +169,6 @@ export const SESSIONS = {
         rest: 0,
         restLabel: 'sin pausa → C2',
         cue: 'Bajada lo más lenta posible (3–5 s) y subí ayudándote con las manos. Reemplaza al peso muerto rumano: el trap bar ya cubre la bisagra pesada. Los primeros días da agujetas; por eso arranca con poco volumen.',
-        isNew: true,
       },
       {
         id: 'core_lun',
@@ -257,7 +196,6 @@ export const SESSIONS = {
         rest: 0,
         restLabel: 'sin pausa → D2',
         cue: 'RPE 7, recorrido completo y pausa arriba. Semanas 6–7: sumá una mancuerna en la mano del mismo lado.',
-        isNew: true,
       },
       {
         id: 'copenhagen',
@@ -272,7 +210,7 @@ export const SESSIONS = {
         load: 'Peso corporal',
         rest: 0,
         restLabel: 'sin pausa → D3',
-        cue: 'Progresión conservadora: si molesta la ingle, apoyá la rodilla (palanca corta). Después del descanso, volvé a B1. Si el sóleo tiene una serie más, hacela sola.',
+        cue: 'Progresión conservadora: si molesta la ingle, apoyá la rodilla (palanca corta). Si el sóleo tiene una serie más, hacela sola.',
       },
       {
         id: 'soleo',
@@ -287,19 +225,8 @@ export const SESSIONS = {
         rest: 60,
         restLabel: '60 s',
         cue: 'Protege el tendón de Aquiles. Después del descanso, volvé a D1. Si a algún ejercicio le toca una serie menos, salteálo en esa vuelta.',
-        isNew: true,
       },
     ],
-  },
-
-  tenis1: {
-    title: 'Tenis · sesión 1',
-    short: 'Tenis 1',
-    kind: 'tennis',
-    day: 'mar',
-    intense: true,
-    est: 100,
-    items: [...ACTIVACION, TENIS],
   },
 
   superior: {
@@ -308,6 +235,7 @@ export const SESSIONS = {
     kind: 'gym',
     day: 'mie',
     est: 50,
+    desc: 'Balón medicinal, push press, bench, remo, pulldown, fondos y core.',
     note: 'Superseries: hacé una serie de 1, pasá a 2, descansá y repetí. Si el hombro quedó cargado del último tenis, bajá la carga del push press y los dips.',
     items: [
       {
@@ -325,7 +253,6 @@ export const SESSIONS = {
         restLabel: 'sin pausa → P2',
         cue: 'De perfil a la pared: cargá la cadera de atrás y lanzá rotando cadera y tronco, con los brazos casi extendidos. A la altura de la cadera, nunca por encima del hombro. Solo si el hombro está completamente indoloro.',
         conditional: 'Hombro',
-        isNew: true,
       },
       {
         id: 'banda',
@@ -453,6 +380,67 @@ export const SESSIONS = {
     ],
   },
 
+  tenis: {
+    title: 'Tenis · entrenamiento',
+    short: 'Tenis',
+    kind: 'tennis',
+    day: 'mar',
+    intense: true,
+    est: 90,
+    desc: 'Clase, drills o peloteo. Solo duración, esfuerzo y notas.',
+    items: [
+      {
+        id: 'tenis',
+        block: 'Tenis',
+        name: 'Entrenamiento de tenis',
+        track: 'session',
+        sets: 1,
+        minutes: 90,
+        reps: '90 min',
+        load: '—',
+        cue: 'Registrá los minutos y el RPE. En las notas podés anotar qué trabajaste.',
+      },
+    ],
+  },
+
+  partido: {
+    title: 'Tenis · partido',
+    short: 'Partido',
+    kind: 'tennis',
+    day: 'vie',
+    intense: true,
+    est: 100,
+    desc: 'Resultado, duración y esfuerzo del partido.',
+    items: [
+      {
+        id: 'act_partido',
+        block: 'Antes del partido',
+        name: 'Activación pre-partido',
+        track: 'check',
+        optional: true,
+        sets: 1,
+        work: 480,
+        reps: '8 min',
+        load: 'De suave a rápido',
+        rest: 0,
+        restLabel: '—',
+        cue: 'Movilidad, split-step, desplazamientos laterales y 3–4 aceleraciones cortas. Llegás al primer game con las piernas despiertas.',
+      },
+      {
+        id: 'partido',
+        block: 'Partido',
+        name: 'Partido',
+        track: 'session',
+        match: true,
+        sets: 1,
+        minutes: 90,
+        reps: 'Resultado, minutos y RPE',
+        load: '—',
+        cue: 'Anotá el resultado apenas terminás. El RPE es del partido completo.',
+      },
+    ],
+  },
+
   recup: {
     title: 'Recuperación activa (opcional)',
     short: 'Recuperación',
@@ -460,6 +448,7 @@ export const SESSIONS = {
     day: 'jue',
     optional: true,
     est: 25,
+    desc: 'Bici suave o movilidad, para soltar las piernas.',
     items: [
       {
         id: 'bici_suave',
@@ -475,16 +464,6 @@ export const SESSIONS = {
     ],
   },
 
-  tenis2: {
-    title: 'Tenis · sesión 2',
-    short: 'Tenis 2',
-    kind: 'tennis',
-    day: 'vie',
-    intense: true,
-    est: 100,
-    items: [...ACTIVACION.map((x) => ({ ...x })), { ...TENIS }],
-  },
-
   cardio: {
     title: 'Acondicionamiento: Norwegian 4×4',
     short: '4×4',
@@ -492,6 +471,7 @@ export const SESSIONS = {
     day: 'sab',
     intense: true,
     est: 45,
+    desc: 'Intervalos de 4 min en bici para la capacidad aeróbica.',
     note: 'Solo si recuperaste bien del tenis o del tren inferior anterior. Si no, hacé 30–40 min de zona 2 suave o descansá.',
     items: [
       {
@@ -538,14 +518,32 @@ export const SESSIONS = {
   },
 };
 
-// Orden sugerido dentro de la semana y sesiones que cuentan para la adherencia (la recuperación es opcional).
-export const SESSION_ORDER = ['inferior', 'tenis1', 'superior', 'recup', 'tenis2', 'cardio'];
-export const CORE_SESSIONS = ['inferior', 'tenis1', 'superior', 'tenis2', 'cardio'];
+// Orden sugerido dentro de la semana.
+export const SESSION_ORDER = ['inferior', 'tenis', 'superior', 'recup', 'partido', 'cardio'];
 
-// Compatibilidad con registros guardados con la versión anterior (sesión = día fijo).
-export const LEGACY_IDS = { lun: 'inferior', mar: 'tenis1', mie: 'superior', jue: 'recup', vie: 'tenis2', sab: 'cardio' };
+// Meta semanal por tipo de workout. Es una guía: se puede hacer de más o de menos.
+export const TARGETS = [
+  { key: 'inferior', label: 'Tren inferior', sids: ['inferior'], n: 1 },
+  { key: 'superior', label: 'Tren superior', sids: ['superior'], n: 1 },
+  { key: 'tenis', label: 'Tenis', sids: ['tenis', 'partido'], n: 2 },
+  { key: 'cardio', label: '4×4', sids: ['cardio'], n: 1 },
+];
 
-export const MAIN_LIFTS = ['trapbar', 'bss', 'bench', 'pushpress', 'remo', 'pulldown'];
+// Compatibilidad con registros de versiones anteriores (sesión = día fijo, y tenis 1 / tenis 2).
+export const LEGACY_IDS = { lun: 'inferior', mar: 'tenis', mie: 'superior', jue: 'recup', vie: 'tenis', sab: 'cardio', tenis1: 'tenis', tenis2: 'tenis' };
+
+// Ejercicios que salieron del plan: se conservan sus registros (historial y CSV).
+export const LEGACY_ITEMS = {
+  pogo: 'Pogo jumps',
+  salto_l: 'Saltos laterales',
+  acel: 'Aceleraciones',
+  act_split: 'Split-step de reacción',
+  act_lateral: 'Desplazamientos laterales + frenada',
+  act_red: 'Aproximación a la red y recuperación',
+  press: 'Press mancuernas agarre neutro',
+};
+
+export const MAIN_LIFTS = ['trapbar', 'oly', 'bss', 'bench', 'pushpress', 'remo', 'pulldown'];
 
 // Valor de un campo para una semana dada (1..8).
 export function wv(value, week) {
@@ -559,9 +557,14 @@ export function resolveItem(item, week) {
   return out;
 }
 
-export function sessionFor(dayKey, week) {
-  const s = SESSIONS[dayKey];
+export function sessionFor(sid, week) {
+  const s = SESSIONS[sid];
   return { ...s, items: s.items.map((it) => resolveItem(it, week)) };
+}
+
+// Workout que contiene un ejercicio.
+export function sessionOfItem(id) {
+  return SESSION_ORDER.find((sid) => SESSIONS[sid].items.some((x) => x.id === id)) || null;
 }
 
 export function findItem(id) {
@@ -573,13 +576,15 @@ export function findItem(id) {
 }
 
 export const GUIDE = [
-  ['Distribución semanal', 'Cada semana tiene 5 sesiones (tren inferior, tenis ×2, tren superior y 4×4) más una recuperación opcional. Se hacen el día que puedas; el orden sugerido es lunes tren inferior · martes tenis · miércoles tren superior · jueves libre o bici suave · viernes tenis · sábado 4×4 · domingo descanso.'],
-  ['Cómo ordenarlas si cambiás los días', 'Sesiones intensas: tren inferior, tenis y 4×4. Evitá 3 días intensos seguidos (la app te avisa). El tren superior y la bici suave van bien al día siguiente de un día intenso. Dejá al menos un día de descanso completo por semana. Si podés, no hagas el tren inferior el día antes de un partido o tenis importante.'],
+  ['Distribución semanal', 'Meta por semana: 1 tren inferior, 1 tren superior, 2 de tenis (entrenamiento o partido) y 1 de 4×4, más una recuperación opcional. Elegís libremente qué hacer cada día: podés hacer dos o más en un día, o repetir un workout en la semana.'],
+  ['Cómo ordenarlos', 'Son intensos el tren inferior, el tenis y el 4×4. Evitá 3 días intensos seguidos (la app te avisa). Si hacés dos en un día, conviene tenis primero y gimnasio después, con varias horas en el medio, o sumar al tenis el tren superior en vez del inferior. Si repetís tren inferior o superior, dejá 48 h entre uno y otro. Guardá al menos un día de descanso completo.'],
   ['RPE / RIR', 'RPE 6 ≈ 4 repeticiones en reserva; RPE 7 ≈ 3; RPE 8 ≈ 2. Evitar el fallo muscular durante este bloque.'],
-  ['Sugerencia de carga', 'La tabla es la meta. La app mira tu semana anterior en cada ejercicio principal: si completaste todo con RPE ≤ 7, sugiere subir (trap bar +5 kg, el resto +2,5 kg); con RPE 8, repetir; con RPE ≥ 9, reps incompletas o dolor ≥ 4, bajar ≈5%.'],
+  ['Sugerencia de carga', 'La tabla es la meta. La app mira la última vez que hiciste cada ejercicio principal: si completaste todo con RPE ≤ 7, sugiere subir (trap bar +5 kg, el resto +2,5 kg); con RPE 8, repetir; con RPE ≥ 9, reps incompletas o dolor ≥ 4, bajar ≈5%. Si la última vez fue en la misma semana, sugiere repetir la carga y no subir dos veces.'],
   ['4×4 después de un día intenso', 'El 4×4 se hace solo si recuperaste bien de la sesión intensa anterior. Si estás fatigado, reemplazalo por 30–40 min de zona 2 suave o descanso.'],
   ['Norwegian 4×4', 'Calentamiento 10 min; intervalos fuertes pero controlados (RPE 8–9, ≈85–95% FC máx), con 3 min suaves entre ellos; vuelta a la calma 5 min. No es un sprint máximo.'],
-  ['Activación pre-tenis', 'Los ejercicios de split-step, desplazamientos y red van en los 8–10 min previos a cada sesión de tenis, en lugar de un día extra de agilidad.'],
+  ['Activación antes del tenis', 'Antes de entrenar o jugar, 8–10 min de movilidad, split-step, desplazamientos laterales y 3–4 aceleraciones cortas.'],
+  ['Pliometría', 'Va al principio, con descanso completo. Cortá la serie cuando el aterrizaje hace ruido o la distancia baja: cansado no entrenás potencia.'],
+  ['Clean & jerk', 'Semanas 1–3: técnica, con push press. Desde la 4, jerk si el hombro está bien. Si molesta arriba de la cabeza, hacé solo el clean. El snatch no está incluido porque le exige más al hombro.'],
   ['Semana 8', 'Descarga: menos series en accesorios y cargas más livianas en los principales. Mantener algo de velocidad solo si estás fresco.'],
   ['Hombro', 'Antecedente de lesión, hoy sin dolor en push press, bench press y fondos. Ante cualquier molestia, cortá la serie, bajá la carga o volvé al press con mancuernas agarre neutro, y consultá al kinesiólogo.'],
   ['Nordic curl', 'Bajada lenta y controlada. Si no llegás abajo controlando, usá una banda elástica de asistencia o acortá el recorrido. Detenerse ante un tirón o calambre en el isquio.'],
@@ -591,12 +596,16 @@ export const GUIDE = [
 ];
 
 export const CHANGES = [
-  ['Lunes: Nordic curl en lugar de peso muerto rumano', 'El trap bar queda como única bisagra pesada: menos carga lumbar el día antes del tenis y trabajo excéntrico de isquios (prevención de desgarros).'],
-  ['Miércoles: lanzamiento rotacional de balón medicinal', 'Potencia rotacional específica del tenis, a la altura de la cadera. Condicionado a que el hombro esté indoloro.'],
-  ['Semana reordenada y flexible', 'Orden sugerido: tren superior el miércoles, 4×4 el sábado y jueves libre, para no encadenar tres días intensos. Cada sesión se puede hacer el día que puedas y la app avisa si quedan tres días intensos seguidos. Los ejercicios de split-step pasan al calentamiento previo al tenis.'],
-  ['Accesorios que progresan', 'Copenhagen 20 → 30 s, gemelos a una pierna y sóleo con rodilla flexionada (tendón de Aquiles), pogo jumps para la base elástica del split-step.'],
-  ['Fuerza de empuje y superseries', 'Push press, bench press y fondos en el tren superior; push ups y pull ups en los descansos largos del tren inferior. Accesorios y core en superseries para acortar las sesiones (≈60 y ≈50 min).'],
-  ['Progresión guiada por RPE', 'La tabla queda como meta y la app sugiere la carga de la semana siguiente según el RPE que registres.'],
+  ['Workouts libres', 'Elegís qué hacer cada día: dos o más por día, o el mismo varias veces en la semana. Cada registro usa las cargas de la semana en que entrenás.'],
+  ['Tenis: entrenamiento y partido', 'El entrenamiento registra minutos, esfuerzo y notas, sin detalle de drills. El partido suma el resultado.'],
+  ['Pliometría combinada', 'Dos complejos en lugar de saltos sueltos: pogo + frontal + lateral, y lateral reactivo + frenada + aceleración. Más parecido a moverse en la cancha.'],
+  ['Clean & jerk', 'Movimiento olímpico en el día de tren inferior, después de la pliometría. Para hacerle lugar, el trap bar y los push ups pasan de 4 a 3 series.'],
+  ['Info en cada ejercicio', 'El botón ⓘ explica por qué está en el plan, qué buscamos y cómo hacerlo.'],
+  ['Nordic curl en lugar de peso muerto rumano', 'El trap bar queda como única bisagra pesada, y el Nordic trabaja los isquios en excéntrico para prevenir desgarros.'],
+  ['Balón medicinal rotacional', 'Potencia de rotación para el golpe, a la altura de la cadera. Solo si el hombro está sin dolor.'],
+  ['Fuerza de empuje y superseries', 'Push press, bench press y fondos en el tren superior; push ups y pull ups en el inferior. Los accesorios van en superseries para acortar las sesiones.'],
+  ['Accesorios que progresan', 'Copenhagen de 20 a 30 s, gemelos a una pierna y sóleo con rodilla flexionada (tendón de Aquiles).'],
+  ['Progresión guiada por RPE', 'La tabla queda como meta y la app sugiere la próxima carga según el RPE que registres.'],
 ];
 
 // Valores de referencia informados al armar el plan.

@@ -1,11 +1,12 @@
-import { DAYS, WEEKS, DELOAD_WEEK, SESSIONS, SESSION_ORDER, CORE_SESSIONS, LEGACY_IDS, MAIN_LIFTS, GUIDE, CHANGES, BASELINE, sessionFor, findItem } from './plan.js';
+import { DAYS, WEEKS, DELOAD_WEEK, SESSIONS, SESSION_ORDER, LEGACY_IDS, MAIN_LIFTS, GUIDE, CHANGES, BASELINE, sessionFor, sessionOfItem, findItem } from './plan.js';
+import { INFO } from './info.js';
 import * as S from './store.js';
 import { sound, voice } from './audio.js';
 import { startTimer, stopTimer, onTimer, restoreTimer, active as activeTimer, wake, restPhases, workPhases, intervalPhases, stopwatchPhases } from './timer.js';
 import { lineChart, barChart, wireCharts } from './charts.js';
 
 const view = document.getElementById('view');
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 
 // ---------- Utilidades ----------
 
@@ -14,6 +15,7 @@ const dec = (v) => String(v).replace('.', ',');
 const dayName = (k) => DAYS.find((d) => d.key === k).name;
 const fmtDate = (d, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => d.toLocaleDateString('es-AR', opts);
 const fmtIso = (iso, opts) => fmtDate(S.parseDate(iso), opts);
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const dayShort = (iso) => `${S.dayNameOf(iso).toLowerCase()} ${S.parseDate(iso).getDate()}`; // "martes 8"
 const fmtClock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -42,6 +44,8 @@ const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-
 const CLOCK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>';
 const CAL = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
 const CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+const INFO_I = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
 
 const RPE_OPTS = ['', '5', '6', '6.5', '7', '7.5', '8', '8.5', '9', '9.5', '10'];
@@ -49,18 +53,29 @@ const rpeSelect = (attrs, value) =>
   `<select class="rpe" ${attrs} aria-label="RPE">${RPE_OPTS.map((o) => `<option value="${o}"${String(value ?? '') === o ? ' selected' : ''}>${o ? `RPE ${dec(o)}` : 'RPE'}</option>`).join('')}</select>`;
 
 // ---------- Router ----------
+//   #/hoy              hoy
+//   #/d/2026-12-16     un día
+//   #/add/2026-12-16   elegir workout para ese día
+//   #/l/<id>           un registro
+//   #/plan/3           semana 3 del plan
+//   #/s/3/inferior     vista previa de un workout con las cargas de la semana 3
 
-let cur = null; // { week, sid } cuando la vista es una sesión
+let cur = null; // { id, week, sid, date } en la vista de un workout (id = null en la vista previa)
 let clockId = null;
 
 function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'hoy').split('/');
   clearInterval(clockId);
+  closeSheet();
   cur = null;
   const tab = parts[0];
-  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tab === 's' ? 'plan' : tab === 'guia' ? 'mas' : tab)));
+  const tabOf = { s: 'plan', guia: 'mas', l: 'hoy', d: 'hoy', add: 'hoy' };
+  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[tab] || tab)));
   if (tab === 'plan') renderPlan(Number(parts[1]) || S.position().week);
-  else if (tab === 's') renderSession(Number(parts[1]), LEGACY_IDS[parts[2]] || parts[2]);
+  else if (tab === 's') renderSession({ week: Number(parts[1]), sid: LEGACY_IDS[parts[2]] || parts[2], date: S.today() });
+  else if (tab === 'l') renderSession({ id: parts[1] });
+  else if (tab === 'd') renderDay(parts[1]);
+  else if (tab === 'add') renderPicker(parts[1] || S.today());
   else if (tab === 'progreso') renderProgress();
   else if (tab === 'mas') renderMore();
   else if (tab === 'guia') renderGuide();
@@ -69,63 +84,73 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-// ---------- Tarjetas de sesión ----------
+const validIso = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') && !Number.isNaN(S.parseDate(iso).getTime());
+const dayTitle = (iso) => (iso === S.today() ? 'Hoy' : cap(dayShort(iso)));
+const countItems = (s) => `${s.items.length} ${s.items.length === 1 ? 'bloque' : 'ejercicios'} · ~${s.est} min`;
 
-function sessionState(week, sid) {
-  const c = S.completion(week, sid);
-  const log = S.getLog(week, sid);
-  if (c.finished) return { cls: 'done', text: 'Hecha', date: log.date };
-  if (c.started) return { cls: 'progress', text: `${Math.round(c.pct * 100)}%`, date: log.date };
-  return { cls: '', text: '', date: null };
-}
+// ---------- Tarjetas ----------
 
-function sessionCard(week, sid, { big = false, label = null, cta = null } = {}) {
-  const s = SESSIONS[sid];
-  const st = sessionState(week, sid);
-  const n = s.items.length;
-  const meta = `${n} ${n === 1 ? 'bloque' : 'ejercicios'} · ~${s.est} min${s.optional ? ' · opcional' : ''}`;
-  const when =
-    label ??
-    (st.cls === 'done' ? `Hecha · ${dayShort(st.date)}` : st.cls === 'progress' ? `En curso · ${dayShort(st.date)}` : `Sugerida: ${dayName(s.day).toLowerCase()}`);
-  const ctaText = cta ?? (st.cls === 'done' ? 'Ver registro' : st.cls === 'progress' ? 'Continuar' : 'Empezar');
+// Un registro: hecho, en curso o planificado.
+function logCard(l, { big = false, showDate = false } = {}) {
+  const s = SESSIONS[l.sid];
+  const running = S.isRunning(l);
+  const done = !running && S.isDone(l);
+  const cls = running ? 'progress' : done ? 'done' : 'planned';
+  const state = running ? 'En curso' : done ? 'Hecho' : 'Planificado';
+  const label = [state, showDate ? dayShort(l.date) : '', l.week !== S.weekOf(l.date) ? `semana ${l.week} del plan` : ''].filter(Boolean).join(' · ');
+  const mins = S.sessionMinutes(l);
+  const rpe = S.sessionRpe(l);
+  const meta = done ? [S.matchResult(l), mins ? `${mins} min` : '', rpe ? `RPE ${dec(rpe)}` : ''].filter(Boolean).join(' · ') || 'Sin detalles' : countItems(s);
   return `
-  <a class="day-card kind-${s.kind}${big ? ' big' : ''} ${st.cls}" href="#/s/${week}/${sid}">
+  <a class="day-card kind-${s.kind}${big ? ' big' : ''} ${cls}" href="#/l/${l.id}">
     ${kindIcon(s.kind)}
     <div class="dc-body">
-      <span class="dc-label">${esc(when)}</span>
+      <span class="dc-label">${esc(label)}</span>
       <h3>${esc(s.title)}</h3>
       <p>${esc(meta)}</p>
     </div>
-    ${st.cls === 'progress' ? `<span class="pill progress">${esc(st.text)}</span>` : ''}
-    ${big ? `<span class="cta">${esc(ctaText)}</span>` : CHEV}
+    ${running ? `<span class="pill progress">${Math.round(S.completion(l).pct * 100)}%</span>` : ''}
+    ${big ? `<span class="cta">${running ? 'Continuar' : done ? 'Ver registro' : 'Empezar'}</span>` : CHEV}
   </a>`;
 }
 
-// Calendario de la semana con lo que entrenaste cada día (fecha real).
+// Un workout del plan con las cargas de una semana (vista previa).
+function templateCard(week, sid) {
+  const s = SESSIONS[sid];
+  const times = S.allLogs().filter((l) => l.week === week && l.sid === sid && S.isDone(l)).length;
+  const label = times ? `Hecho ${times === 1 ? 'una vez' : `${times} veces`} esta semana` : `Sugerido: ${dayName(s.day).toLowerCase()}`;
+  return `
+  <a class="day-card kind-${s.kind}${times ? ' done' : ''}" href="#/s/${week}/${sid}">
+    ${kindIcon(s.kind)}
+    <div class="dc-body">
+      <span class="dc-label">${esc(label)}</span>
+      <h3>${esc(s.title)}</h3>
+      <p>${esc(countItems(s))}</p>
+    </div>
+    ${CHEV}
+  </a>`;
+}
+
+// Calendario de la semana: cada día abre lo que hiciste o planificaste.
 function weekStrip(week) {
   const t = S.today();
   return `<div class="week-strip">${S.weekDates(week)
     .map((iso, i) => {
       const logs = S.logsOn(iso);
-      const dots = logs.length ? logs.map((l) => `<i class="k-${SESSIONS[l.sid].kind}"></i>`).join('') : '<i class="none"></i>';
-      const intense = logs.some((l) => SESSIONS[l.sid].intense);
-      const title = logs.map((l) => SESSIONS[l.sid].short).join(' + ') || 'Sin entrenamiento';
-      const inner = `<span class="ws-name">${DAYS[i].short}</span><span class="ws-num">${S.parseDate(iso).getDate()}</span><span class="ws-dots">${dots}</span>`;
-      const cls = `ws-day${iso === t ? ' today' : ''}${logs.length ? ' has' : ''}${intense ? ' intense' : ''}`;
-      return logs.length
-        ? `<a class="${cls}" href="#/s/${logs[0].week}/${logs[0].sid}" title="${esc(title)}">${inner}</a>`
-        : `<span class="${cls}" title="${esc(title)}">${inner}</span>`;
+      const dots = logs.length ? logs.map((l) => `<i class="k-${SESSIONS[l.sid].kind}${S.isDone(l) || S.isRunning(l) ? '' : ' plan'}"></i>`).join('') : '<i class="none"></i>';
+      const title = logs.map((l) => SESSIONS[l.sid].short).join(' + ') || 'Sin workouts';
+      return `<a class="ws-day${iso === t ? ' today' : ''}${logs.length ? ' has' : ''}" href="#/d/${iso}" aria-label="${esc(`${dayShort(iso)}: ${title}`)}">
+        <span class="ws-name">${DAYS[i].short}</span><span class="ws-num">${S.parseDate(iso).getDate()}</span><span class="ws-dots">${dots}</span></a>`;
     })
-    .join('')}</div>
-    <div class="ws-legend"><span><i class="k-gym"></i>Gimnasio</span><span><i class="k-tennis"></i>Tenis</span><span><i class="k-cardio"></i>4×4</span><span><i class="k-recovery"></i>Suave</span></div>`;
+    .join('')}</div>`;
 }
 
-function pendingOf(week) {
-  return SESSION_ORDER.filter((sid) => !S.completion(week, sid).finished);
-}
+const STRIP_LEGEND = `<div class="ws-legend"><span><i class="k-gym"></i>Gimnasio</span><span><i class="k-tennis"></i>Tenis</span><span><i class="k-cardio"></i>4×4</span><span><i class="k-recovery"></i>Suave</span></div>`;
 
-function inProgressLogs() {
-  return S.allLogs().filter((l) => l.startedAt && !l.finishedAt);
+function targetsRow(week) {
+  return `<div class="targets">${S.weekTargets(week)
+    .map((t) => `<span class="tgt${t.done >= t.n ? ' ok' : ''}">${t.done >= t.n ? CHECK : ''}${esc(t.label)} <b>${t.done}/${t.n}</b></span>`)
+    .join('')}</div>`;
 }
 
 function quickTimers() {
@@ -135,64 +160,115 @@ function quickTimers() {
   </div>`;
 }
 
-// Consejo para hoy si ayer y anteayer fueron días intensos.
-function todayLoadHint() {
-  const t = S.today();
-  const intenseDay = (iso) => S.logsOn(iso).filter((l) => SESSIONS[l.sid].intense);
-  const y1 = intenseDay(S.addDays(t, -1));
-  const y2 = intenseDay(S.addDays(t, -2));
-  if (y1.length && y2.length) {
-    return `<div class="tip-box warn">Ayer (${y1.map((l) => SESSIONS[l.sid].short).join(' + ')}) y anteayer (${y2.map((l) => SESSIONS[l.sid].short).join(' + ')}) fueron intensos: hoy conviene tren superior, bici suave o descanso.</div>`;
-  }
-  return '';
+// Consejo para una fecha si los dos días anteriores fueron intensos.
+function loadHint(iso) {
+  const intense = (d) => S.logsOn(d).filter((l) => SESSIONS[l.sid].intense && S.isDone(l));
+  const names = (d) => intense(d).map((l) => SESSIONS[l.sid].short).join(' + ');
+  const d1 = S.addDays(iso, -1);
+  const d2 = S.addDays(iso, -2);
+  if (!intense(d1).length || !intense(d2).length) return '';
+  const when = iso === S.today() ? ['Ayer', 'anteayer', 'hoy'] : [cap(dayShort(d1)), dayShort(d2), 'ese día'];
+  return `<div class="tip-box warn">${when[0]} (${esc(names(d1))}) y ${when[1]} (${esc(names(d2))}) fueron intensos: ${when[2]} conviene tren superior, bici suave o descanso.</div>`;
+}
+
+const addButton = (iso) => `<a class="btn block add-btn" href="#/add/${iso}">${PLUS}Agregar workout</a>`;
+
+function dayList(iso, { skipRunning = false } = {}) {
+  const logs = S.logsOn(iso).filter((l) => !(skipRunning && S.isRunning(l)));
+  if (!logs.length) return `<p class="muted pad">${iso === S.today() ? 'Todavía no agregaste nada para hoy.' : iso > S.today() ? 'Nada planificado.' : 'No registraste nada este día.'}</p>`;
+  return `<div class="cards">${logs.map((l) => logCard(l)).join('')}</div>`;
 }
 
 // ---------- Hoy ----------
 
 function renderToday() {
   const pos = S.position();
-  const now = new Date();
-  let html = `<header class="masthead"><img class="logo" src="icons/icon-192.png" alt=""><div><h1>PF Tenis</h1><p>${fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></header>`;
+  const t = S.today();
+  let html = `<header class="masthead"><img class="logo" src="icons/icon-192.png" alt=""><div><h1>PF Tenis</h1><p>${fmtDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</p></div></header>`;
 
-  // Sesión en curso (de cualquier semana): siempre arriba.
-  const running = inProgressLogs();
-  for (const l of running) html += sessionCard(l.week, l.sid, { big: true, label: `En curso · Semana ${l.week}`, cta: 'Continuar' });
+  const running = S.allLogs().filter(S.isRunning);
+  html += running.map((l) => logCard(l, { big: true, showDate: l.date !== t })).join('');
 
   if (pos.status === 'before') {
     const start = S.parseDate(S.settings().startDate);
     html += `<div class="banner"><b>El plan empieza el ${fmtDate(start, { weekday: 'long', day: 'numeric', month: 'long' })}</b>
       <span>${pos.daysToStart === 1 ? 'Falta 1 día' : `Faltan ${pos.daysToStart} días`}. Podés cambiar la fecha en Ajustes.</span></div>`;
-    html += `<h2 class="section-title">Semana 1 · cada sesión el día que puedas</h2><div class="cards">${SESSION_ORDER.map((sid) => sessionCard(1, sid)).join('')}</div>`;
   } else if (pos.status === 'after') {
-    html += `<div class="banner good"><b>Plan de 8 semanas completado</b><span>Revisá tu progreso y, si querés arrancar otro bloque, cambiá la fecha de inicio en Ajustes.</span></div>
-      <a class="btn primary block" href="#/progreso">Ver progreso</a>`;
+    html += `<div class="banner good"><b>Plan de 8 semanas completado</b><span>Podés seguir registrando: usa las cargas de la semana 8. Para arrancar otro bloque, cambiá la fecha de inicio en Ajustes.</span></div>`;
   } else {
-    const w = pos.week;
-    const { from, to } = S.weekRange(w);
-    html += `<div class="week-head"><span class="wk">Semana ${w} de ${WEEKS}</span><span class="muted">${fmtIso(from, { day: 'numeric', month: 'short' })} – ${fmtIso(to, { day: 'numeric', month: 'short' })}</span>${w === DELOAD_WEEK ? '<span class="tag deload">Descarga</span>' : ''}</div>`;
-    html += weekStrip(w);
-    html += todayLoadHint();
-
-    const doneToday = S.logsOn(S.today()).filter((l) => l.finishedAt);
-    if (doneToday.length) html += `<h2 class="section-title">Hoy entrenaste</h2><div class="cards">${doneToday.map((l) => sessionCard(l.week, l.sid)).join('')}</div>`;
-
-    const pending = pendingOf(w).filter((sid) => !running.some((l) => l.week === w && l.sid === sid));
-    if (pending.length) {
-      html += `<h2 class="section-title">Pendientes de la semana · elegí cuál hacer hoy</h2><div class="cards">${pending.map((sid) => sessionCard(w, sid)).join('')}</div>`;
-    } else {
-      html += `<div class="banner good"><b>Semana ${w} completa</b><span>Hiciste todas las sesiones de la semana.</span></div>`;
-    }
-
-    const done = SESSION_ORDER.filter((sid) => S.completion(w, sid).finished && !doneToday.some((l) => l.week === w && l.sid === sid));
-    if (done.length) html += `<h2 class="section-title">Hechas esta semana</h2><div class="cards">${done.map((sid) => sessionCard(w, sid)).join('')}</div>`;
-
-    if (w > 1) {
-      const prev = pendingOf(w - 1).filter((sid) => CORE_SESSIONS.includes(sid));
-      if (prev.length) html += `<a class="link-row" href="#/plan/${w - 1}"><span>Semana ${w - 1}: ${prev.length} ${prev.length === 1 ? 'sesión' : 'sesiones'} sin registrar</span>${CHEV}</a>`;
-    }
+    const { from, to } = S.weekRange(pos.week);
+    html += `<div class="week-head"><span class="wk">Semana ${pos.week} de ${WEEKS}</span><span class="muted">${fmtIso(from, { day: 'numeric', month: 'short' })} – ${fmtIso(to, { day: 'numeric', month: 'short' })}</span>${pos.week === DELOAD_WEEK ? '<span class="tag deload">Descarga</span>' : ''}</div>`;
+    html += weekStrip(pos.week) + targetsRow(pos.week);
   }
+  html += loadHint(t);
+  html += `<h2 class="section-title">Hoy</h2>${dayList(t, { skipRunning: true })}${addButton(t)}`;
   html += `<h2 class="section-title">Timer rápido</h2>${quickTimers()}`;
   view.innerHTML = `<div class="page">${html}</div>`;
+}
+
+// ---------- Un día ----------
+
+function renderDay(iso) {
+  if (!validIso(iso)) return (location.hash = '#/hoy');
+  const pos = S.position();
+  const week = S.weekOf(iso);
+  view.innerHTML = `<div class="page">
+    <nav class="navbar">
+      <a class="back" href="#/hoy">${BACK}Hoy</a>
+      <span class="pn">
+        <a href="#/d/${S.addDays(iso, -1)}" aria-label="Día anterior">${BACK}</a>
+        <a href="#/d/${S.addDays(iso, 1)}" aria-label="Día siguiente" class="fwd">${BACK}</a>
+      </span>
+    </nav>
+    <header class="masthead plain"><div><h1>${esc(dayTitle(iso))}</h1><p>${esc(fmtIso(iso, { weekday: 'long', day: 'numeric', month: 'long' }))}${pos.status === 'before' && iso < S.settings().startDate ? '' : ` · semana ${week} del plan`}</p></div></header>
+    ${weekStrip(week)}${STRIP_LEGEND}
+    ${loadHint(iso)}
+    <h2 class="section-title">${iso > S.today() ? 'Planificado' : 'Workouts'}</h2>
+    ${dayList(iso)}
+    ${addButton(iso)}
+  </div>`;
+}
+
+// ---------- Elegir workout ----------
+
+function renderPicker(iso) {
+  if (!validIso(iso)) return (location.hash = '#/hoy');
+  const week = S.weekOf(iso);
+  const targets = S.weekTargets(week);
+  const same = S.logsOn(iso);
+  const targetOf = (sid) => targets.find((t) => t.sids.includes(sid));
+  const pending = (sid) => {
+    const t = targetOf(sid);
+    return t ? t.done + t.planned < t.n : false;
+  };
+  // Primero lo que falta para la meta; si venís de dos días intensos, primero lo liviano.
+  const tired = !!loadHint(iso);
+  const score = (sid) => (pending(sid) ? 1 : 0) + (tired && !SESSIONS[sid].intense ? 2 : 0);
+  const order = [...SESSION_ORDER].sort((a, b) => score(b) - score(a) || SESSION_ORDER.indexOf(a) - SESSION_ORDER.indexOf(b));
+  const cards = order
+    .map((sid) => {
+      const s = SESSIONS[sid];
+      const t = targetOf(sid);
+      const label = t ? `${t.label}: ${t.done} de ${t.n} esta semana${t.planned ? ` · ${t.planned} planificado${t.planned > 1 ? 's' : ''}` : ''}` : 'Opcional';
+      return `
+      <button class="day-card pick kind-${s.kind}" data-a="add" data-sid="${sid}" data-date="${iso}">
+        ${kindIcon(s.kind)}
+        <div class="dc-body">
+          <span class="dc-label${pending(sid) ? ' due' : ''}">${esc(label)}</span>
+          <h3>${esc(s.title)}</h3>
+          <p>${esc(s.desc || countItems(s))}</p>
+        </div>
+        <span class="plus">${PLUS}</span>
+      </button>`;
+    })
+    .join('');
+  view.innerHTML = `<div class="page">
+    <nav class="navbar"><a class="back" href="${iso === S.today() ? '#/hoy' : `#/d/${iso}`}">${BACK}${esc(dayTitle(iso))}</a></nav>
+    <header class="masthead plain"><div><h1>Agregar workout</h1><p>${iso === S.today() ? 'Para hoy' : `Para el ${esc(fmtIso(iso, { weekday: 'long', day: 'numeric', month: 'long' }))}`} · cargas de la semana ${week}</p></div></header>
+    ${same.length ? `<div class="tip-box info">Ya tenés ${esc(same.map((l) => SESSIONS[l.sid].short).join(' + '))}. Podés sumar otro, incluso el mismo.</div>` : ''}
+    ${loadHint(iso)}
+    <div class="cards picks">${cards}</div>
+  </div>`;
 }
 
 // ---------- Plan ----------
@@ -203,28 +279,31 @@ function renderPlan(week) {
   const { from, to } = S.weekRange(week);
   const chips = Array.from({ length: WEEKS }, (_, i) => {
     const w = i + 1;
-    const done = CORE_SESSIONS.filter((sid) => S.completion(w, sid).finished).length;
+    const p = S.weekProgress(w);
     return `<a href="#/plan/${w}" class="wchip${w === week ? ' on' : ''}${pos.status === 'active' && w === pos.week ? ' now' : ''}">
-      <b>S${w}</b><span>${w === DELOAD_WEEK ? 'Descarga' : `${done}/${CORE_SESSIONS.length}`}</span></a>`;
+      <b>S${w}</b><span>${w === DELOAD_WEEK && !p.done ? 'Descarga' : `${p.done}/${p.total}`}</span></a>`;
   }).join('');
   view.innerHTML = `<div class="page">
     <header class="masthead plain"><div><h1>Plan</h1><p>8 semanas · fuerza, potencia, velocidad y aeróbico</p></div></header>
     <nav class="wchips">${chips}</nav>
     <div class="week-head"><span class="wk">Semana ${week}</span><span class="muted">${fmtIso(from, { day: 'numeric', month: 'short' })} – ${fmtIso(to, { day: 'numeric', month: 'short' })}</span>${week === DELOAD_WEEK ? '<span class="tag deload">Descarga</span>' : ''}</div>
-    ${weekStrip(week)}
-    <p class="hint">${CAL} Cada sesión se hace el día que puedas: la fecha se elige dentro de la sesión. El día que figura es solo el sugerido.</p>
-    <div class="cards">${SESSION_ORDER.map((sid) => sessionCard(week, sid)).join('')}</div>
+    ${weekStrip(week)}${STRIP_LEGEND}
+    ${targetsRow(week)}
+    <p class="hint">${CAL} Tocá un día para agregar workouts: los que quieras, en el orden que quieras. Abajo ves cada uno con las cargas de esta semana.</p>
+    <div class="cards">${SESSION_ORDER.map((sid) => templateCard(week, sid)).join('')}</div>
     <a class="link-row" href="#/guia">Guía del plan y cambios aplicados ${CHEV}</a>
   </div>`;
   view.querySelector('.wchip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
-// ---------- Sesión ----------
+// ---------- Workout ----------
 
 function rxLine(it) {
   if (it.track === 'session') return [it.reps, it.load !== '—' ? it.load : ''].filter(Boolean).join(' · ');
   if (it.track === 'interval') return `${it.reps} fuerte + 3 min suave · ${it.load}`;
-  const parts = [`${it.sets} × ${it.reps}`];
+  // Combinados ("8 pogos + 2 frontales…"): "3 series: …" para que no se lea como 3 × 8.
+  const combo = String(it.reps).includes(' + ');
+  const parts = [combo ? `${it.sets} ${it.sets === 1 ? 'serie' : 'series'}: ${it.reps}` : `${it.sets} × ${it.reps}`];
   if (it.load && it.load !== '—') parts.push(it.load);
   if (it.restLabel && it.restLabel !== '—') parts.push(`desc. ${it.restLabel}`);
   return parts.join(' · ');
@@ -233,7 +312,6 @@ function rxLine(it) {
 function tags(it, week) {
   let t = '';
   if (it.ss) t += `<span class="tag ss">${esc(it.ss)}</span>`;
-  if (it.isNew) t += '<span class="tag new">Ajuste</span>';
   if (it.conditional) t += `<span class="tag cond">Si ${esc(it.conditional.toLowerCase())} OK</span>`;
   if (it.optional) t += '<span class="tag opt">Opcional</span>';
   if (it.main && week === DELOAD_WEEK) t += '<span class="tag deload">Descarga</span>';
@@ -252,13 +330,13 @@ function setRow(it, i, set) {
     fields = `<label class="num sm"><input ${attrs('reps')} inputmode="numeric" value="${esc(set?.reps ?? '')}" placeholder="${esc(String(it.reps).match(/\d+/)?.[0] ?? '')}"><span>reps</span></label>
       ${rpeSelect(attrs('rpe'), set?.rpe)}`;
   } else if (it.track === 'distance') {
-    fields = `<label class="num"><input ${attrs('cm')} inputmode="numeric" value="${esc(set?.cm ?? '')}" placeholder="mejor"><span>cm</span></label>`;
+    fields = `<label class="num cm"><input ${attrs('cm')} inputmode="numeric" value="${esc(set?.cm ?? '')}" placeholder="mejor"><span>cm</span></label>`;
   } else if (it.track === 'time' || it.work) {
     const sec = it.work;
     const label = it.sides === 2 ? `${sec} s × 2 lados` : fmtRest(sec);
     fields = `<button class="play" data-a="play" data-item="${it.id}" data-i="${i}">${PLAY}${label}</button>`;
   } else {
-    fields = `<span class="muted">${esc(it.reps)}</span>`;
+    fields = `<span class="muted">${String(it.reps).length > 22 ? 'Vuelta completa' : esc(it.reps)}</span>`;
   }
   return `<div class="set${done ? ' done' : ''}">
     <span class="n">${i + 1}</span>
@@ -267,12 +345,22 @@ function setRow(it, i, set) {
   </div>`;
 }
 
-function itemCard(it, week, sid, log) {
+function itemCard(it, ctx, log) {
+  const week = ctx.week;
   const e = log?.entries[it.id];
   let body = '';
   if (it.track === 'session') {
     const done = !!e?.done;
-    body = `<div class="set session${done ? ' done' : ''}">
+    const match = it.match
+      ? `<div class="match">
+          <div class="seg two">
+            <button class="${e?.won === 'g' ? 'on good' : ''}" data-a="won" data-item="${it.id}" data-v="g">Gané</button>
+            <button class="${e?.won === 'p' ? 'on bad' : ''}" data-a="won" data-item="${it.id}" data-v="p">Perdí</button>
+          </div>
+          <input class="score" data-ef="score" data-item="${it.id}" value="${esc(e?.score ?? '')}" placeholder="6-4 3-6 10-7" autocomplete="off" aria-label="Resultado">
+        </div>`
+      : '';
+    body = `${match}<div class="set session${done ? ' done' : ''}">
       <div class="fields">
         <label class="num"><input data-ef="min" data-item="${it.id}" inputmode="numeric" value="${esc(e?.min ?? '')}" placeholder="${it.minutes}"><span>min</span></label>
         ${rpeSelect(`data-ef="rpe" data-item="${it.id}"`, e?.rpe)}
@@ -297,7 +385,7 @@ function itemCard(it, week, sid, log) {
 
   let sug = '';
   if (it.main) {
-    const sg = S.suggestion(it.id, week);
+    const sg = S.suggestion(it.id, ctx);
     if (sg && week !== DELOAD_WEEK) {
       const arrow = sg.dir > 0 ? '↑' : sg.dir < 0 ? '↓' : '=';
       const differs = it.kg == null || Math.abs(sg.kg - it.kg) > 0.01;
@@ -313,7 +401,7 @@ function itemCard(it, week, sid, log) {
   const foot = restBtn || addBtn ? `<div class="ex-foot">${restBtn}${addBtn}</div>` : '';
 
   return `<article class="ex${complete ? ' complete' : ''}${it.optional ? ' optional' : ''}" data-item="${it.id}">
-    <header><h3>${esc(it.name)}</h3><div class="tags">${tags(it, week)}</div></header>
+    <header><h3>${esc(it.name)}</h3><div class="tags">${tags(it, week)}</div>${INFO[it.id] ? `<button class="info-btn" data-a="info" data-item="${it.id}" aria-label="Info de ${esc(it.name)}">${INFO_I}</button>` : ''}</header>
     <p class="rx">${esc(rxLine(it))}</p>
     ${it.cue ? `<p class="cue">${esc(it.cue)}</p>` : ''}
     ${sug}
@@ -328,53 +416,59 @@ function chipRow(field, from, to, value, labels) {
   return `<div class="chips c${to - from + 1}">${h}</div>`;
 }
 
-function closingCard(week, sid, log) {
-  const finished = !!log?.finishedAt;
-  const mins = log ? S.sessionMinutes(log) : 0;
+function closingCard(log) {
+  const finished = !!log.finishedAt;
+  const mins = S.sessionMinutes(log);
+  // Tenis y bici suave ya registran minutos y RPE en su tarjeta.
+  const ownRpe = SESSIONS[log.sid].items.some((it) => it.track === 'session');
   return `<section class="closing">
     <h2>Cierre de la sesión</h2>
-    <label class="lbl">RPE de la sesión <small>¿qué tan dura fue? 1 = muy fácil · 10 = máximo</small></label>
-    ${chipRow('rpe', 1, 10, log?.rpe)}
+    ${ownRpe ? '' : `<label class="lbl">RPE de la sesión <small>¿qué tan dura fue? 1 = muy fácil · 10 = máximo</small></label>
+    ${chipRow('rpe', 1, 10, log?.rpe)}`}
     <label class="lbl">Dolor <small>0 = nada · 10 = máximo (hombro, lumbar, etc.)</small></label>
     ${chipRow('pain', 0, 10, log?.pain)}
     <label class="lbl">Sueño de anoche</label>
     ${chipRow('sleep', 1, 5, log?.sleep, ['Malo', 'Regular', 'Ok', 'Bueno', 'Muy bueno'])}
-    <label class="lbl" for="mins">Duración <small>${S.realMinutes(log || {}) != null ? `cronometrado: ${S.realMinutes(log)} min · ` : ''}corregila si registraste después</small></label>
-    <label class="num wide"><input id="mins" data-lf="minutes" inputmode="numeric" value="${esc(log?.minutes ?? '')}" placeholder="${log ? S.sessionMinutes({ ...log, minutes: null, finishedAt: log.finishedAt || Date.now() }) : SESSIONS[sid].est}"><span>min</span></label>
+    ${ownRpe ? '' : `<label class="lbl" for="mins">Duración <small>${S.realMinutes(log || {}) != null ? `cronometrado: ${S.realMinutes(log)} min · ` : ''}corregila si registraste después</small></label>
+    <label class="num wide"><input id="mins" data-lf="minutes" inputmode="numeric" value="${esc(log?.minutes ?? '')}" placeholder="${S.sessionMinutes({ ...log, minutes: null, finishedAt: log.finishedAt || Date.now() }) || SESSIONS[log.sid].est}"><span>min</span></label>`}
     <label class="lbl" for="notes">Notas <small>fatiga, molestias, cómo salió el tenis</small></label>
     <textarea id="notes" data-lf="notes" rows="3" placeholder="Opcional">${esc(log?.notes || '')}</textarea>
     ${
       finished
-        ? `<p class="summary">${CHECK} Terminada${mins ? ` · ${mins} min` : ''}${log.rpe && mins ? ` · carga ${Math.round(log.rpe * mins)} UA` : ''}</p>
-           <div class="row2"><button class="btn" data-a="reopen">Reabrir</button><button class="btn danger" data-a="dellog">Borrar registro</button></div>`
-        : `<button class="btn primary block" data-a="finish">Terminar sesión</button>`
+        ? `<p class="summary">${CHECK} Terminada${mins ? ` · ${mins} min` : ''}${S.sessionRpe(log) && mins ? ` · carga ${Math.round(S.sessionRpe(log) * mins)} UA` : ''}</p>
+           <div class="row2"><button class="btn" data-a="reopen">Reabrir</button><button class="btn danger" data-a="dellog">Borrar</button></div>`
+        : `<button class="btn primary block" data-a="finish">Terminar sesión</button>
+           <button class="btn danger block ghost" data-a="dellog">Borrar registro</button>`
     }
   </section>`;
 }
 
-// Fecha real de la sesión: hoy por defecto, editable (para registrar otro día o corregir).
-function dateBlock(week, sid, log) {
-  const iso = log?.date && (log.dateSet || log.startedAt) ? log.date : S.today();
-  const sug = S.suggestedDate(week, sid);
-  const { from, to } = S.weekRange(week);
-  const out = !S.inWeek(iso, week);
-  const hint = S.intensityHint(iso, week, sid);
+// Fecha real del workout, editable. La semana (y sus cargas) acompaña a la fecha.
+function dateBlock(log) {
+  const iso = log?.date || cur.date;
+  const hint = S.intensityHint(iso, cur.sid, log?.id || null);
+  const own = S.weekOf(iso);
   return `<div class="date-block">
     <label class="date-row">
-      <span>${CAL}<b>Fecha</b><small>${iso === S.today() ? 'hoy · ' : ''}sugerida: ${dayShort(sug)}</small></span>
+      <span>${CAL}<b>${iso === S.today() ? 'Hoy' : esc(cap(dayShort(iso)))}</b><small>cargas de la semana ${cur.week}</small></span>
       <input type="date" data-a-date value="${iso}">
     </label>
-    ${out ? `<p class="date-note">Esa fecha cae fuera de la semana ${week} (${fmtIso(from, { day: 'numeric', month: 'short' })} – ${fmtIso(to, { day: 'numeric', month: 'short' })}). Igual cuenta para la semana ${week} del plan.</p>` : ''}
+    ${cur.week !== own ? `<p class="date-note">Esa fecha es de la semana ${own}, pero usa las cargas de la semana ${cur.week} del plan.</p>` : ''}
     ${hint ? `<div class="tip-box ${hint.level}">${esc(hint.text)}</div>` : ''}
   </div>`;
 }
 
-function renderSession(week, sid) {
+// target: { id } de un registro, o { week, sid, date } para la vista previa.
+function renderSession(target) {
+  const log = target.id ? S.getLog(target.id) : null;
+  if (target.id && !log) return (location.hash = '#/hoy');
+  cur = log ? { id: log.id, week: log.week, sid: log.sid, date: log.date } : { id: null, week: target.week, sid: target.sid, date: target.date };
+  const { week, sid } = cur;
   if (!SESSIONS[sid] || !(week >= 1 && week <= WEEKS)) return (location.hash = '#/hoy');
-  cur = { week, sid };
+  clearInterval(clockId);
   const s = sessionFor(sid, week);
-  const log = S.getLog(week, sid);
-  const running = log?.startedAt && !log.finishedAt;
+  const running = !!log && S.isRunning(log);
+  const ctx = { id: cur.id, week, date: cur.date };
 
   const blocks = [];
   for (const it of s.items) {
@@ -383,13 +477,9 @@ function renderSession(week, sid) {
     b.items.push(it);
   }
 
-  const idx = SESSION_ORDER.indexOf(sid);
-  const prev = idx > 0 ? [week, SESSION_ORDER[idx - 1]] : week > 1 ? [week - 1, SESSION_ORDER.at(-1)] : null;
-  const next = idx < SESSION_ORDER.length - 1 ? [week, SESSION_ORDER[idx + 1]] : week < WEEKS ? [week + 1, SESSION_ORDER[0]] : null;
-
   let status = '';
-  if (log?.finishedAt) status = `<div class="status done">${CHECK} Sesión terminada · ${dayShort(log.date)}</div>`;
-  // Barra fija arriba mientras la sesión está en curso: tiempo total y cronómetro siempre a mano.
+  if (log?.finishedAt) status = `<div class="status done">${CHECK} Terminado · ${dayShort(log.date)}</div>`;
+  // Barra fija arriba mientras está en curso: tiempo total y cronómetro siempre a mano.
   else if (running)
     status = `<div class="status live">
       <span class="dot"></span>
@@ -397,130 +487,186 @@ function renderSession(week, sid) {
       <b class="elapsed">${fmtClock(Date.now() - log.startedAt)}</b>
       <button class="mini-btn" data-a="sw" aria-label="Abrir cronómetro">${CLOCK}</button>
     </div>`;
-  else status = `<button class="btn primary block start" data-a="start">${PLAY} Empezar sesión</button>`;
+  else if (log) status = `<div class="row2 start"><button class="btn primary" data-a="start">${PLAY} Empezar</button><button class="btn danger" data-a="dellog">Quitar</button></div>`;
+  else status = `<div class="row2 start"><button class="btn primary" data-a="start">${PLAY} Empezar</button><button class="btn" data-a="plan">${CAL} Planificar</button></div>`;
 
+  // Un registro de tenis puede pasar de entrenamiento a partido y al revés.
+  const seg =
+    log && s.kind === 'tennis'
+      ? `<div class="seg">${['tenis', 'partido'].map((k) => `<button class="${k === sid ? 'on' : ''}" data-a="swap" data-sid="${k}">${k === 'partido' ? 'Partido' : 'Entrenamiento'}</button>`).join('')}</div>`
+      : '';
+
+  const back = log ? (log.date === S.today() ? ['#/hoy', 'Hoy'] : [`#/d/${log.date}`, cap(dayShort(log.date))]) : [`#/plan/${week}`, `Semana ${week}`];
   view.innerHTML = `<div class="page session-page">
-    <nav class="navbar">
-      <a class="back" href="#/plan/${week}">${BACK}Semana ${week}</a>
-      <span class="pn">
-        ${prev ? `<a href="#/s/${prev[0]}/${prev[1]}" aria-label="Sesión anterior">${BACK}</a>` : ''}
-        ${next ? `<a href="#/s/${next[0]}/${next[1]}" aria-label="Sesión siguiente" class="fwd">${BACK}</a>` : ''}
-      </span>
-    </nav>
+    <nav class="navbar"><a class="back" href="${back[0]}">${BACK}${esc(back[1])}</a></nav>
     <header class="hero kind-${s.kind}">
-      <span class="eyebrow">${kindIcon(s.kind)}Semana ${week}${week === DELOAD_WEEK ? ' · Descarga' : ''}${s.optional ? ' · Opcional' : ''}</span>
+      <span class="eyebrow">${kindIcon(s.kind)}${log ? '' : 'Vista previa · '}Semana ${week}${week === DELOAD_WEEK ? ' · Descarga' : ''}</span>
       <h1>${esc(s.title)}</h1>
-      <div class="progress"><i style="transform:scaleX(${S.completion(week, sid).pct})"></i></div>
+      ${log ? `<div class="progress"><i style="transform:scaleX(${S.completion(log).pct})"></i></div>` : ''}
     </header>
-    ${dateBlock(week, sid, log)}
+    ${seg}
+    ${dateBlock(log)}
     ${status}
     ${s.note ? `<div class="tip-box">${esc(s.note)}</div>` : ''}
-    ${blocks.map((b) => `<h2 class="section-title">${esc(b.name)}</h2>${b.items.map((it) => itemCard(it, week, sid, log)).join('')}`).join('')}
-    ${closingCard(week, sid, log)}
+    ${blocks.map((b) => `<h2 class="section-title">${esc(b.name)}</h2>${b.items.map((it) => itemCard(it, ctx, log)).join('')}`).join('')}
+    ${log ? closingCard(log) : ''}
   </div>`;
 
   if (running) {
     wake(true);
     clockId = setInterval(() => {
       const el = view.querySelector('.elapsed');
-      const l = S.getLog(week, sid);
-      if (el && l?.startedAt) el.textContent = fmtClock(Date.now() - l.startedAt);
+      if (el) el.textContent = fmtClock(Date.now() - log.startedAt);
     }, 1000);
   }
 }
 
+function rerender() {
+  const y = window.scrollY;
+  renderSession(cur.id ? { id: cur.id } : { ...cur });
+  window.scrollTo(0, y);
+}
+
+const itemNow = (itemId) => sessionFor(cur.sid, cur.week).items.find((x) => x.id === itemId);
+
 function refreshCard(itemId) {
   if (!cur) return;
   const el = view.querySelector(`article.ex[data-item="${itemId}"]`);
-  if (!el) return;
-  const it = sessionFor(cur.sid, cur.week).items.find((x) => x.id === itemId);
+  const it = itemNow(itemId);
+  if (!el || !it) return;
+  const log = cur.id ? S.getLog(cur.id) : null;
   const tmp = document.createElement('div');
-  tmp.innerHTML = itemCard(it, cur.week, cur.sid, S.getLog(cur.week, cur.sid));
+  tmp.innerHTML = itemCard(it, { id: cur.id, week: cur.week, date: cur.date }, log);
   el.replaceWith(tmp.firstElementChild);
   const bar = view.querySelector('.hero .progress i');
-  if (bar) bar.style.transform = `scaleX(${S.completion(cur.week, cur.sid).pct})`;
+  if (bar && log) bar.style.transform = `scaleX(${S.completion(log).pct})`;
 }
 
-function itemNow(itemId) {
-  return sessionFor(cur.sid, cur.week).items.find((x) => x.id === itemId);
+// Devuelve el registro de la vista actual. En la vista previa lo crea recién cuando registrás algo.
+function ensureLog({ start = false } = {}) {
+  let fresh = false;
+  if (!cur.id) {
+    const log = S.createLog({ sid: cur.sid, date: cur.date, week: cur.week });
+    cur = { id: log.id, week: log.week, sid: log.sid, date: log.date };
+    history.replaceState(null, '', `#/l/${log.id}`);
+    fresh = true;
+  }
+  const log = S.getLog(cur.id);
+  if (start && !log.startedAt) {
+    S.startSession(cur.id);
+    rerender();
+  } else if (fresh && start) rerender();
+  return cur.id;
 }
 
 // Marca una serie con los valores por defecto (los placeholders) si no se escribió nada.
-function markSet(week, sid, it, i, done) {
-  if (done && it.track === 'load') {
-    const set = S.getLog(week, sid)?.entries[it.id]?.sets?.[i] || {};
-    if ((set.kg == null || set.kg === '') && it.kg != null) S.setField(week, sid, it.id, i, 'kg', it.kg);
-    if ((set.reps == null || set.reps === '') && it.repsN) S.setField(week, sid, it.id, i, 'reps', it.repsN);
+function markSet(logId, it, i, done) {
+  if (done) {
+    const set = S.getLog(logId)?.entries[it.id]?.sets?.[i] || {};
+    const empty = (v) => v == null || v === '';
+    if (it.track === 'load') {
+      if (empty(set.kg) && it.kg != null) S.setField(logId, it.id, i, 'kg', it.kg);
+      if (empty(set.reps) && it.repsN) S.setField(logId, it.id, i, 'reps', it.repsN);
+    } else if (it.track === 'reps') {
+      const n = Number(String(it.reps).match(/\d+/)?.[0]);
+      if (empty(set.reps) && n) S.setField(logId, it.id, i, 'reps', n);
+    }
   }
-  if (done && it.track === 'reps') {
-    const set = S.getLog(week, sid)?.entries[it.id]?.sets?.[i] || {};
-    const n = Number(String(it.reps).match(/\d+/)?.[0]);
-    if ((set.reps == null || set.reps === '') && n) S.setField(week, sid, it.id, i, 'reps', n);
-  }
-  S.toggleSet(week, sid, it.id, i, done);
+  S.toggleSet(logId, it.id, i, done);
 }
 
-function ensureStarted() {
-  const log = S.getLog(cur.week, cur.sid);
-  if (!log?.startedAt) {
-    S.startSession(cur.week, cur.sid);
-    renderSession(cur.week, cur.sid);
-  }
+// ---------- Info de un ejercicio ----------
+
+const sheet = document.getElementById('sheet');
+
+function openInfo(itemId) {
+  const info = INFO[itemId];
+  const it = cur ? itemNow(itemId) : findItem(itemId);
+  if (!info || !it) return;
+  const block = (title, content) => (content ? `<section><h3>${title}</h3>${content}</section>` : '');
+  const p = (t) => (t ? `<p>${esc(t)}</p>` : '');
+  sheet.innerHTML = `<div class="sheet-inner">
+    <header><h2>${esc(it.name)}</h2><button class="sheet-x" data-x aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <p class="rx">${esc(rxLine(it))}</p>
+    ${block('Por qué está en el plan', p(info.why))}
+    ${block('Qué buscamos', p(info.goal))}
+    ${block('Cómo hacerlo', info.how?.length ? `<ol>${info.how.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : '')}
+    ${block('Qué evitar', p(info.avoid))}
+    ${block('Alternativa', p(info.alt))}
+  </div>`;
+  if (sheet.showModal) sheet.showModal();
+  else sheet.setAttribute('open', '');
+  sheet.scrollTop = 0;
 }
+function closeSheet() {
+  if (sheet?.open) sheet.close ? sheet.close() : sheet.removeAttribute('open');
+}
+sheet.addEventListener('click', (e) => {
+  if (e.target === sheet || e.target.closest('[data-x]')) closeSheet();
+});
 
 // ---------- Progreso ----------
 
 function weeklyBest(itemId, field, onlyDone = false) {
-  return Array.from({ length: WEEKS }, (_, i) => {
-    let best = null;
-    for (const sid of SESSION_ORDER) {
-      const sets = S.getLog(i + 1, sid)?.entries[itemId]?.sets || [];
-      for (const x of sets) if ((!onlyDone || x.done) && parseNum(x[field]) != null) best = Math.max(best ?? 0, parseNum(x[field]));
+  const best = Array(WEEKS).fill(null);
+  for (const l of S.allLogs()) {
+    for (const x of l.entries[itemId]?.sets || []) {
+      const v = parseNum(x[field]);
+      if ((!onlyDone || x.done) && v != null) best[l.week - 1] = Math.max(best[l.week - 1] ?? 0, v);
     }
-    return best;
-  });
+  }
+  return best;
 }
 
 function renderProgress() {
   const pos = S.position();
   const curWeek = pos.status === 'active' ? pos.week : null;
-  const logs = S.allLogs();
+  const logs = S.allLogs().filter(S.isDone);
 
-  // Adherencia: sesiones clave terminadas sobre el total del plan.
+  // Adherencia: lo hecho contra la meta semanal (lo que hagas de más no suma).
   let done = 0;
-  for (let w = 1; w <= WEEKS; w++) for (const sid of CORE_SESSIONS) if (S.completion(w, sid).finished) done++;
+  let goal = 0;
+  for (let w = 1; w <= WEEKS; w++) {
+    const p = S.weekProgress(w);
+    done += p.done;
+    goal += p.total;
+  }
   const load = Array.from({ length: WEEKS }, (_, i) =>
     logs.filter((l) => l.week === i + 1).reduce((acc, l) => acc + (S.sessionRpe(l) || 0) * S.sessionMinutes(l), 0)
   );
+  const won = logs.filter((l) => l.entries.partido?.won === 'g').length;
+  const lost = logs.filter((l) => l.entries.partido?.won === 'p').length;
   const jumps = weeklyBest('salto_h', 'cm');
   const bestJump = Math.max(0, ...jumps.filter((v) => v != null));
   const pains = logs.filter((l) => l.pain != null && l.pain !== '').map((l) => Number(l.pain));
 
   const tiles = `<div class="tiles">
-    <div class="tile"><span>Sesiones clave hechas</span><b>${done}<small>/${CORE_SESSIONS.length * WEEKS}</small></b></div>
+    <div class="tile"><span>Meta del plan</span><b>${done}<small>/${goal} workouts</small></b></div>
     <div class="tile"><span>Semana</span><b>${curWeek || (pos.status === 'after' ? WEEKS : '—')}<small>/${WEEKS}</small></b></div>
     <div class="tile"><span>Mejor salto</span><b>${bestJump ? `${bestJump}<small> cm</small>` : '—'}</b></div>
     <div class="tile"><span>Dolor promedio</span><b>${pains.length ? dec(Math.round((pains.reduce((a, b) => a + b, 0) / pains.length) * 10) / 10) : '—'}<small>/10</small></b></div>
+    ${won + lost ? `<div class="tile"><span>Partidos</span><b>${won}–${lost}<small> ganados–perdidos</small></b></div>` : ''}
+    <div class="tile"><span>Workouts registrados</span><b>${logs.length}</b></div>
   </div>`;
 
   const lifts = MAIN_LIFTS.map((id) => {
     const it = findItem(id);
-    const sid = SESSION_ORDER.find((k) => SESSIONS[k].items.some((x) => x.id === id));
-    const plan = Array.from({ length: WEEKS }, (_, i) => sessionFor(sid, i + 1).items.find((x) => x.id === id).kg);
-    return lineChart({ id: `ch-${id}`, title: it.name, unit: it.unit === 'kg c/u' ? 'kg c/u' : 'kg', plan, real: weeklyBest(id, 'kg', true), current: curWeek });
+    const sid = sessionOfItem(id);
+    const goalKg = Array.from({ length: WEEKS }, (_, i) => sessionFor(sid, i + 1).items.find((x) => x.id === id).kg);
+    return lineChart({ id: `ch-${id}`, title: it.name, unit: it.unit === 'kg c/u' ? 'kg c/u' : 'kg', plan: goalKg.some((v) => v != null) ? goalKg : null, real: weeklyBest(id, 'kg', true), current: curWeek });
   }).join('');
 
-  const hist = logs
-    .filter((l) => l.startedAt || Object.keys(l.entries).length)
-    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.startedAt || 0) - (a.startedAt || 0))
+  const hist = S.allLogs()
+    .filter((l) => S.isDone(l) || S.isRunning(l))
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.startedAt || 0) - (a.startedAt || 0))
     .map((l) => {
-      const c = S.completion(l.week, l.sid);
       const mins = S.sessionMinutes(l);
       const rpe = S.sessionRpe(l);
-      return `<a class="hist-row" href="#/s/${l.week}/${l.sid}">
+      const state = S.isRunning(l) ? 'En curso' : S.matchResult(l) || 'Hecho';
+      return `<a class="hist-row" href="#/l/${l.id}">
         <div class="hr-top"><b>${esc(SESSIONS[l.sid].title)}</b><span>Semana ${l.week}</span></div>
-        <span class="hr-title">${l.date ? esc(fmtIso(l.date, { weekday: 'long', day: 'numeric', month: 'short' })) : ''}</span>
-        <span class="hr-meta">${c.finished ? 'Hecha' : `${Math.round(c.pct * 100)}%`}${mins ? ` · ${mins} min` : ''}${rpe ? ` · RPE ${dec(rpe)}` : ''}${l.pain != null && l.pain !== '' ? ` · dolor ${l.pain}/10` : ''}</span>
+        <span class="hr-title">${esc(fmtIso(l.date, { weekday: 'long', day: 'numeric', month: 'short' }))}</span>
+        <span class="hr-meta">${esc(state)}${mins ? ` · ${mins} min` : ''}${rpe ? ` · RPE ${dec(rpe)}` : ''}${l.pain != null && l.pain !== '' ? ` · dolor ${l.pain}/10` : ''}</span>
       </a>`;
     })
     .join('');
@@ -532,7 +678,7 @@ function renderProgress() {
     <div class="charts">${lifts}</div>
     <h2 class="section-title">Potencia y carga</h2>
     <div class="charts">
-      ${lineChart({ id: 'ch-jump', title: 'Salto horizontal (mejor del día)', unit: 'cm', real: jumps, current: curWeek, minSpan: 20, empty: 'Anotá los cm en Saltos horizontales (tren inferior)' })}
+      ${lineChart({ id: 'ch-jump', title: 'Salto horizontal (mejor del día)', unit: 'cm', real: jumps, current: curWeek, minSpan: 20, empty: 'Anotá los cm en el Complejo 1 (tren inferior)' })}
       ${barChart({ id: 'ch-load', title: 'Carga semanal (RPE × minutos)', unit: 'UA', values: load, current: curWeek, tipFmt: (v, i) => `Semana ${i + 1} · ${Math.round(v || 0)} UA`, empty: 'Se calcula con el RPE y los minutos de cada sesión' })}
     </div>
     <h2 class="section-title">Historial</h2>
@@ -546,7 +692,7 @@ function renderProgress() {
 function renderGuide() {
   view.innerHTML = `<div class="page">
     <nav class="navbar"><a class="back" href="#/mas">${BACK}Ajustes</a></nav>
-    <header class="masthead plain"><div><h1>Guía del plan</h1><p>Objetivo: fuerza, potencia, velocidad/agilidad y capacidad aeróbica, compatible con 2 sesiones de tenis intenso por semana.</p></div></header>
+    <header class="masthead plain"><div><h1>Guía del plan</h1><p>Objetivo: fuerza, potencia, velocidad/agilidad y capacidad aeróbica, compatible con dos días de tenis por semana.</p></div></header>
     <h2 class="section-title">Cambios respecto del plan original</h2>
     <div class="guide">${CHANGES.map(([t, d]) => `<div class="g-item new"><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join('')}</div>
     <h2 class="section-title">Indicaciones</h2>
@@ -584,7 +730,7 @@ function renderMore() {
     </div>
     <h2 class="section-title">Datos</h2>
     <div class="group">
-      <button class="field-row" data-a="export-csv"><span>Exportar registro (CSV)<small>Mismas columnas que la hoja “Registro”</small></span>${CHEV}</button>
+      <button class="field-row" data-a="export-csv"><span>Exportar registro (CSV)<small>Columnas de la hoja “Registro”, más el workout</small></span>${CHEV}</button>
       <button class="field-row" data-a="export-json"><span>Exportar backup (JSON)</span>${CHEV}</button>
       <button class="field-row" data-a="import"><span>Importar backup</span>${CHEV}</button>
       <button class="field-row danger" data-a="reset"><span>Borrar todos los registros</span></button>
@@ -643,106 +789,140 @@ view.addEventListener('click', (e) => {
   if (a === 'export-json') return shareOrDownload(`pf-tenis-backup-${S.today()}.json`, S.exportJSON(), 'application/json');
   if (a === 'import') return document.getElementById('import-file')?.click();
   if (a === 'reset') {
-    if (confirm('¿Borrar todos los registros de sesiones? No se puede deshacer (salvo que tengas un backup).')) {
+    if (confirm('¿Borrar todos los registros? No se puede deshacer (salvo que tengas un backup).')) {
       S.resetAll();
       route();
     }
     return;
   }
 
+  if (a === 'add') {
+    const log = S.createLog({ sid: b.dataset.sid, date: b.dataset.date });
+    // El selector no queda en el historial: "atrás" vuelve al día.
+    history.replaceState(null, '', `#/l/${log.id}`);
+    route();
+    return;
+  }
+  if (a === 'info') return openInfo(id);
+
   if (!cur) return;
-  const { week, sid } = cur;
 
   if (a === 'start') {
     voice.unlock();
-    // La fecha elegida en el selector (si la cambiaste antes de empezar) se respeta.
-    const picked = view.querySelector('[data-a-date]')?.value;
-    if (picked && picked !== S.today()) S.setDate(week, sid, picked);
-    S.startSession(week, sid);
+    ensureLog({ start: true });
     wake(true);
-    renderSession(week, sid);
+  } else if (a === 'plan') {
+    const log = S.createLog({ sid: cur.sid, date: cur.date, week: cur.week });
+    location.hash = `#/d/${log.date}`;
+  } else if (a === 'swap') {
+    S.setWorkout(ensureLog(), b.dataset.sid);
+    rerender();
   } else if (a === 'set') {
     const it = itemNow(id);
-    const was = !!S.getLog(week, sid)?.entries[id]?.sets?.[i]?.done;
-    ensureStarted();
-    markSet(week, sid, it, i, !was);
+    const was = !!(cur.id && S.getLog(cur.id).entries[id]?.sets?.[i]?.done);
+    const logId = ensureLog({ start: true });
+    markSet(logId, it, i, !was);
     refreshCard(id);
-    if (!was && S.settings().autoRest && it.rest > 0) {
-      const total = Math.max(it.sets, S.getLog(week, sid).entries[id].sets.length);
-      startTimer({ title: it.name, phases: restPhases(it.rest, `${it.name} · serie ${i + 1}/${total} hecha`), ctx: { kind: 'rest', week, sid, itemId: id } });
+    const log = S.getLog(logId);
+    // Descanso automático solo si lo estás haciendo ahora, no al cargar un día pasado.
+    if (!was && S.settings().autoRest && it.rest > 0 && S.isRunning(log) && log.date === S.today()) {
+      const total = Math.max(it.sets, log.entries[id].sets.length);
+      startTimer({ title: it.name, phases: restPhases(it.rest, `${it.name} · serie ${i + 1}/${total} hecha`), ctx: { kind: 'rest', logId, itemId: id } });
     }
   } else if (a === 'play') {
     const it = itemNow(id);
-    ensureStarted();
+    const logId = ensureLog({ start: true });
     voice.unlock();
     startTimer({
       title: it.name,
       phases: workPhases({ name: it.name, sec: it.work, sides: it.sides || 1, rest: S.settings().autoRest ? it.rest || 0 : 0, setNo: i + 1, sets: it.sets }),
-      ctx: { kind: 'work', week, sid, itemId: id, setIdx: i },
+      ctx: { kind: 'work', logId, itemId: id, setIdx: i },
     });
   } else if (a === 'interval') {
     const it = itemNow(id);
-    ensureStarted();
+    const logId = ensureLog({ start: true });
     voice.unlock();
-    startTimer({ title: it.name, phases: intervalPhases({ rounds: it.rounds, work: it.work, recover: it.recover }), ctx: { kind: 'interval', week, sid, itemId: id, rounds: 0 } });
+    startTimer({ title: it.name, phases: intervalPhases({ rounds: it.rounds, work: it.work, recover: it.recover }), ctx: { kind: 'interval', logId, itemId: id, rounds: 0 } });
   } else if (a === 'rest') {
     const it = itemNow(id);
-    startTimer({ title: it.name, phases: restPhases(it.rest, it.name), ctx: { kind: 'rest', week, sid, itemId: id } });
+    startTimer({ title: it.name, phases: restPhases(it.rest, it.name), ctx: cur.id ? { kind: 'rest', logId: cur.id, itemId: id } : null });
   } else if (a === 'addset') {
     const it = itemNow(id);
-    const log = S.ensureLog(week, sid);
-    const e = S.entry(log, id);
-    const n = Math.max(it.sets, e.sets.length);
-    S.setField(week, sid, id, n, 'extra', true);
+    const logId = ensureLog();
+    const n = Math.max(it.sets, S.getLog(logId).entries[id]?.sets?.length || 0);
+    S.setField(logId, id, n, 'extra', true);
     refreshCard(id);
   } else if (a === 'sugg') {
-    const kg = Number(b.dataset.kg);
     const it = itemNow(id);
-    const sets = S.getLog(week, sid)?.entries[id]?.sets || [];
-    for (let k = 0; k < it.sets; k++) if (!sets[k]?.done) S.setField(week, sid, id, k, 'kg', kg);
+    const logId = ensureLog();
+    const sets = S.getLog(logId).entries[id]?.sets || [];
+    for (let k = 0; k < it.sets; k++) if (!sets[k]?.done) S.setField(logId, id, k, 'kg', Number(b.dataset.kg));
+    refreshCard(id);
+  } else if (a === 'won') {
+    const logId = ensureLog();
+    const prev = S.getLog(logId).entries[id]?.won;
+    S.setEntryField(logId, id, 'won', prev === b.dataset.v ? null : b.dataset.v);
     refreshCard(id);
   } else if (a === 'entry') {
     const it = itemNow(id);
-    const e = S.getLog(week, sid)?.entries[id];
+    const logId = ensureLog({ start: true });
+    const e = S.getLog(logId).entries[id];
     const now = !e?.done;
-    if (now && it.track === 'session' && !e?.min) S.setEntryField(week, sid, id, 'min', it.minutes);
-    if (now && it.track === 'interval' && !e?.rounds) S.setEntryField(week, sid, id, 'rounds', it.rounds);
-    S.setEntryField(week, sid, id, 'done', now);
-    if (now && !S.getLog(week, sid).startedAt) S.setLogField(week, sid, 'startedAt', Date.now());
+    if (now && it.track === 'session' && !e?.min) S.setEntryField(logId, id, 'min', it.minutes);
+    if (now && it.track === 'interval' && !e?.rounds) S.setEntryField(logId, id, 'rounds', it.rounds);
+    S.setEntryField(logId, id, 'done', now);
     refreshCard(id);
   } else if (a === 'lf') {
     const f = b.dataset.f;
     const v = Number(b.dataset.v);
-    const log = S.getLog(week, sid);
-    const same = log && String(log[f]) === String(v);
-    S.setLogField(week, sid, f, same ? null : v);
+    const logId = ensureLog();
+    const same = String(S.getLog(logId)[f]) === String(v);
+    S.setLogField(logId, f, same ? null : v);
     b.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', !same && c === b));
   } else if (a === 'finish') {
-    S.finishSession(week, sid);
-    if (activeTimer()?.ctx?.week === week && activeTimer()?.ctx?.sid === sid) stopTimer();
+    const logId = ensureLog();
+    // Tenis y bici suave: terminar equivale a marcar la tarjeta.
+    const one = sessionFor(cur.sid, cur.week).items.find((x) => x.track === 'session');
+    if (one && !S.getLog(logId).entries[one.id]?.done) {
+      if (!S.getLog(logId).entries[one.id]?.min) S.setEntryField(logId, one.id, 'min', one.minutes);
+      S.setEntryField(logId, one.id, 'done', true);
+    }
+    S.finishSession(logId);
+    if (activeTimer()?.ctx?.logId === logId) stopTimer();
     wake(false);
-    renderSession(week, sid);
+    rerender();
     view.querySelector('.closing')?.scrollIntoView({ block: 'center' });
   } else if (a === 'reopen') {
-    S.reopenSession(week, sid);
-    renderSession(week, sid);
+    S.reopenSession(cur.id);
+    rerender();
   } else if (a === 'dellog') {
-    if (confirm('¿Borrar el registro de esta sesión?')) {
-      S.deleteLog(week, sid);
-      renderSession(week, sid);
+    const log = S.getLog(cur.id);
+    if (S.isDone(log) || S.isRunning(log) ? confirm('¿Borrar este registro? No se puede deshacer.') : true) {
+      if (activeTimer()?.ctx?.logId === cur.id) stopTimer();
+      S.deleteLog(cur.id);
+      wake(false);
+      location.hash = log.date === S.today() ? '#/hoy' : `#/d/${log.date}`;
     }
   }
 });
 
 view.addEventListener('input', (e) => {
   const el = e.target;
-  if (cur && el.dataset.f && el.dataset.item) {
-    const v = el.tagName === 'SELECT' ? el.value : el.value.replace(',', '.');
-    S.setField(cur.week, cur.sid, el.dataset.item, Number(el.dataset.i), el.dataset.f, v === '' ? null : v);
-  } else if (cur && el.dataset.ef && el.dataset.item) {
-    S.setEntryField(cur.week, cur.sid, el.dataset.item, el.dataset.ef, el.value === '' ? null : el.value);
-  } else if (cur && el.dataset.lf) {
-    S.setLogField(cur.week, cur.sid, el.dataset.lf, el.value);
+  if (!cur || !(el.dataset.f || el.dataset.ef || el.dataset.lf) || (!el.dataset.item && !el.dataset.lf)) return;
+  const logId = ensureLog();
+  const raw = el.value;
+  if (el.dataset.lf) S.setLogField(logId, el.dataset.lf, raw);
+  else if (el.dataset.ef) {
+    S.setEntryField(logId, el.dataset.item, el.dataset.ef, raw === '' ? null : raw);
+    // En tenis y bici suave manda la tarjeta sobre lo que se haya cargado al cerrar.
+    if (itemNow(el.dataset.item)?.track === 'session') {
+      if (el.dataset.ef === 'min') S.setLogField(logId, 'minutes', null);
+      if (el.dataset.ef === 'rpe') S.setLogField(logId, 'rpe', null);
+    }
+  }
+  else {
+    const v = el.tagName === 'SELECT' ? raw : raw.replace(',', '.');
+    S.setField(logId, el.dataset.item, Number(el.dataset.i), el.dataset.f, v === '' ? null : v);
   }
 });
 
@@ -750,10 +930,9 @@ view.addEventListener('change', (e) => {
   const el = e.target;
   if (cur && el.hasAttribute('data-a-date')) {
     if (!el.value) return;
-    S.setDate(cur.week, cur.sid, el.value);
-    const y = window.scrollY;
-    renderSession(cur.week, cur.sid);
-    window.scrollTo(0, y);
+    if (cur.id) S.setDate(cur.id, el.value);
+    else cur.date = el.value; // vista previa: la semana elegida en el plan no cambia
+    rerender();
     return;
   }
   if (el.dataset.s) {
@@ -781,28 +960,26 @@ view.addEventListener('change', (e) => {
 
 // Eventos del timer: marcar series cronometradas e intervalos al completarse.
 onTimer((type, { phase, ctx } = {}) => {
-  if (!ctx) return;
-  const { week, itemId } = ctx;
-  const sid = ctx.sid || LEGACY_IDS[ctx.dayKey];
-  if (!SESSIONS[sid]) return;
-  const it = sessionFor(sid, week).items.find((x) => x.id === itemId);
+  const log = ctx?.logId ? S.getLog(ctx.logId) : null;
+  if (!log) return;
+  const { logId, itemId } = ctx;
+  const it = sessionFor(log.sid, log.week).items.find((x) => x.id === itemId);
   if (!it) return;
-  const here = cur?.week === week && cur?.sid === sid;
+  const here = cur?.id === logId;
   if (ctx.kind === 'work') {
-    const isDone = () => !!S.getLog(week, sid)?.entries[itemId]?.sets?.[ctx.setIdx]?.done;
     if ((type === 'phase' && phase.kind === 'rest') || type === 'done') {
-      if (!isDone()) {
-        markSet(week, sid, it, ctx.setIdx, true);
+      if (!log.entries[itemId]?.sets?.[ctx.setIdx]?.done) {
+        markSet(logId, it, ctx.setIdx, true);
         if (here) refreshCard(itemId);
       }
     }
   } else if (ctx.kind === 'interval') {
     if (type === 'phase-end' && phase.kind === 'work') {
       ctx.rounds = (ctx.rounds || 0) + 1;
-      S.setEntryField(week, sid, itemId, 'rounds', ctx.rounds);
+      S.setEntryField(logId, itemId, 'rounds', ctx.rounds);
     }
     if (type === 'done') {
-      S.setEntryField(week, sid, itemId, 'done', true);
+      S.setEntryField(logId, itemId, 'done', true);
       if (here) refreshCard(itemId);
     }
   }

@@ -1,5 +1,5 @@
 // Service worker: guarda la app para que funcione sin conexión en el gimnasio o la cancha.
-const CACHE = 'pftenis-v4';
+const CACHE = 'pftenis-v5';
 const ASSETS = [
   './',
   'index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   'js/app.js',
   'js/audio.js',
   'js/charts.js',
+  'js/info.js',
   'js/plan.js',
   'js/store.js',
   'js/timer.js',
@@ -17,31 +18,34 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
+// SplitStep vive en el mismo dominio: solo se borran los cachés viejos de esta app.
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('pftenis-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Caché primero (abre al instante aunque no haya señal en la cancha) y se actualiza en segundo plano.
+// Solo caché: cada versión se baja entera al instalarse, así nunca se mezclan archivos viejos y nuevos.
+// Para publicar un cambio hay que subir la versión de CACHE.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  const net = caches.open(CACHE).then((c) =>
-    fetch(e.request)
-      .then((res) => {
-        if (res.ok) c.put(e.request, res.clone());
-        return res;
-      })
-      .catch(() => null)
-  );
-  e.waitUntil(net);
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(async (cached) => cached || (await net) || caches.match('index.html'))
+    caches.open(CACHE).then(async (c) => {
+      const cached = await c.match(e.request, { ignoreSearch: true });
+      if (cached) return cached;
+      try {
+        const res = await fetch(e.request);
+        if (res.ok) c.put(e.request, res.clone()); // si el caché se perdió, se vuelve a llenar
+        return res;
+      } catch {
+        return (await c.match('index.html')) || Response.error();
+      }
+    })
   );
 });
