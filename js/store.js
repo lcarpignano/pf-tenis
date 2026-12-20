@@ -2,10 +2,13 @@
 // igual conviene exportar un backup de vez en cuando (Ajustes → Exportar).
 //
 // Cada registro es un workout hecho (o planificado) en una fecha real:
-//   { id, sid (workout), week (semana del plan), date, entries, ... }
+//   { id, sid (workout), bid (bloque), btype (tipo de bloque), week (semana del bloque), date, entries, ... }
 // Puede haber varios por día y el mismo workout varias veces en la semana.
+//
+// La temporada (settings) es una fecha de inicio (lunes) y una lista de bloques seguidos:
+//   blocks: [{ id, type, weeks }]. Cada bloque empieza el lunes siguiente al final del anterior.
 
-import { DAYS, WEEKS, SESSIONS, SESSION_ORDER, TARGETS, LEGACY_IDS, LEGACY_ITEMS, sessionFor, sessionOfItem, findItem } from './plan.js';
+import { DAYS, WEEKS, SESSIONS, SESSION_ORDER, LEGACY_IDS, LEGACY_ITEMS, BLOCK_TYPES, DEFAULT_BLOCK, SEASON_TEMPLATE, sessionFor, findItem } from './plan.js';
 
 const KEY = 'pftenis.v2';
 const OLD_KEY = 'pftenis.v1'; // versión anterior: se convierte una vez y queda intacta como respaldo
@@ -17,6 +20,7 @@ export const DEFAULT_SETTINGS = {
   voice: true,
   vibrate: true,
   autoRest: true,
+  blocks: [{ id: 'b1', type: DEFAULT_BLOCK, weeks: WEEKS }],
 };
 
 let saveTimer = null;
@@ -56,13 +60,32 @@ function migrateV1(raw) {
 }
 
 function normalize(raw) {
+  let st = null;
   if (raw?.v === 2 && raw.logs && typeof raw.logs === 'object') {
     const logs = {};
     for (const [id, log] of Object.entries(raw.logs)) if (SESSIONS[log?.sid]) logs[id] = { ...log, id, entries: log.entries || {} };
-    return { v: 2, settings: { ...DEFAULT_SETTINGS, ...raw.settings }, logs };
+    st = { v: 2, settings: { ...DEFAULT_SETTINGS, ...raw.settings }, logs };
+  } else if (raw?.v === 1 && raw.logs && typeof raw.logs === 'object') st = migrateV1(raw);
+  if (!st) return null;
+  return withBlocks(st);
+}
+
+// Temporada válida y cada registro atado a un bloque. Los registros anteriores a los bloques
+// son del plan de 8 semanas: quedan en el primer bloque (fuerza y potencia).
+function withBlocks(st) {
+  const ok = (b) => b && b.id && BLOCK_TYPES[b.type] && Number(b.weeks) >= 1;
+  let blocks = Array.isArray(st.settings.blocks) ? st.settings.blocks.filter(ok).map((b) => ({ id: String(b.id), type: b.type, weeks: Math.round(Number(b.weeks)) })) : [];
+  if (!blocks.length) blocks = [{ id: 'b1', type: DEFAULT_BLOCK, weeks: WEEKS }];
+  st.settings.blocks = blocks;
+  for (const log of Object.values(st.logs)) {
+    if (!log.bid) {
+      log.bid = blocks[0].id;
+      log.btype = DEFAULT_BLOCK;
+      log.bweeks = WEEKS;
+    }
+    if (!log.btype) log.btype = blocks.find((b) => b.id === log.bid)?.type || DEFAULT_BLOCK;
   }
-  if (raw?.v === 1 && raw.logs && typeof raw.logs === 'object') return migrateV1(raw);
-  return null;
+  return st;
 }
 
 function load() {
@@ -75,7 +98,7 @@ function load() {
       }
     } catch {}
   }
-  return { v: 2, settings: { ...DEFAULT_SETTINGS }, logs: {} };
+  return withBlocks({ v: 2, settings: { ...DEFAULT_SETTINGS }, logs: {} });
 }
 
 // Los workouts planificados que nunca se empezaron desaparecen cuando pasa el día.
@@ -151,27 +174,103 @@ function daysBetween(a, b) {
   return Math.round((parseDate(b) - parseDate(a)) / 86400000);
 }
 
-// Lunes a domingo de una semana del plan (ISO).
-export function weekRange(week) {
-  const mon = addDays(state.settings.startDate, (week - 1) * 7);
-  return { from: mon, to: addDays(mon, 6) };
+// ---------- Temporada y bloques ----------
+
+// Bloques con sus fechas: { id, type, weeks, idx, start (lunes), end (domingo) }.
+export function blocks() {
+  let start = state.settings.startDate;
+  return state.settings.blocks.map((b, idx) => {
+    const out = { ...b, idx, start, end: addDays(start, b.weeks * 7 - 1) };
+    start = addDays(start, b.weeks * 7);
+    return out;
+  });
 }
-export function weekDates(week) {
-  const { from } = weekRange(week);
-  return Array.from({ length: 7 }, (_, i) => addDays(from, i));
+export function blockById(bid) {
+  return blocks().find((b) => b.id === bid) || null;
 }
-// Semana del plan que corresponde a una fecha (antes del inicio cuenta como la 1; después del final, la 8).
-export function weekOf(iso) {
-  return Math.min(Math.max(Math.floor(daysBetween(state.settings.startDate, iso) / 7) + 1, 1), WEEKS);
+// Bloque de un registro. Si el bloque se borró de la temporada, se arma con lo guardado en el registro.
+export function blockOfLog(log) {
+  return blockById(log.bid) || { id: log.bid, type: log.btype || DEFAULT_BLOCK, weeks: log.bweeks || WEEKS, archived: true };
+}
+export function seasonEnd() {
+  const bl = blocks();
+  return bl[bl.length - 1].end;
 }
 
-// Dónde está hoy dentro del plan.
+// Bloque y semana de una fecha. Antes del inicio cuenta como la semana 1 del primer bloque;
+// después del final, como la última semana del último.
+export function where(iso) {
+  const bl = blocks();
+  if (iso < bl[0].start) return { block: bl[0], week: 1, status: 'before' };
+  for (const b of bl) if (iso <= b.end) return { block: b, week: Math.floor(daysBetween(b.start, iso) / 7) + 1, status: 'active' };
+  const last = bl[bl.length - 1];
+  return { block: last, week: last.weeks, status: 'after' };
+}
+export function weekOf(iso) {
+  return where(iso).week;
+}
+
+// Lunes a domingo de una semana de un bloque (ISO).
+export function weekRange(block, week) {
+  const mon = addDays(block.start || state.settings.startDate, (week - 1) * 7);
+  return { from: mon, to: addDays(mon, 6) };
+}
+export function weekDates(block, week) {
+  const { from } = weekRange(block, week);
+  return Array.from({ length: 7 }, (_, i) => addDays(from, i));
+}
+
+// Dónde está hoy dentro de la temporada.
 export function position(now = new Date()) {
-  const diff = daysBetween(state.settings.startDate, isoDate(now));
-  if (diff < 0) return { status: 'before', week: 1, daysToStart: -diff };
-  const week = Math.floor(diff / 7) + 1;
-  if (week > WEEKS) return { status: 'after', week: WEEKS };
-  return { status: 'active', week };
+  const iso = isoDate(now);
+  const w = where(iso);
+  if (w.status === 'before') return { ...w, daysToStart: daysBetween(iso, w.block.start) };
+  return w;
+}
+
+// ---------- Edición de la temporada ----------
+
+const newBlockId = () => `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+
+function saveBlocks(list) {
+  // Los registros de un bloque que se borra guardan su tipo y largo, para seguir mostrándose bien.
+  const keep = new Set(list.map((b) => b.id));
+  for (const b of state.settings.blocks) {
+    if (keep.has(b.id)) continue;
+    for (const log of Object.values(state.logs)) if (log.bid === b.id) Object.assign(log, { btype: b.type, bweeks: b.weeks });
+  }
+  state.settings = { ...state.settings, blocks: list.length ? list : [{ id: newBlockId(), type: DEFAULT_BLOCK, weeks: WEEKS }] };
+  persist(true);
+  emit();
+}
+export function addBlock(type) {
+  saveBlocks([...state.settings.blocks, { id: newBlockId(), type, weeks: BLOCK_TYPES[type].weeks }]);
+}
+export function updateBlock(id, patch) {
+  saveBlocks(state.settings.blocks.map((b) => (b.id === id ? { ...b, ...patch, weeks: Math.min(Math.max(Math.round(patch.weeks ?? b.weeks), 1), 26) } : b)));
+}
+export function moveBlock(id, dir) {
+  const list = [...state.settings.blocks];
+  const i = list.findIndex((b) => b.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  saveBlocks(list);
+}
+export function removeBlock(id) {
+  saveBlocks(state.settings.blocks.filter((b) => b.id !== id));
+}
+export function logsInBlock(bid) {
+  return allLogs().filter((l) => l.bid === bid);
+}
+// Agrega el año sugerido a continuación del último bloque.
+export function appendTemplate() {
+  saveBlocks([...state.settings.blocks, ...SEASON_TEMPLATE.map((b) => ({ id: newBlockId(), ...b }))]);
+}
+// Reemplaza toda la temporada por el año sugerido, desde un lunes. Los registros quedan en su bloque (archivado).
+export function resetSeason(startMonday) {
+  state.settings = { ...state.settings, startDate: startMonday };
+  saveBlocks(SEASON_TEMPLATE.map((b) => ({ id: newBlockId(), ...b })));
 }
 
 // ---------- Ajustes ----------
@@ -197,14 +296,19 @@ export function allLogs() {
 
 // Crea un workout en una fecha. Usa las cargas de la semana de esa fecha, salvo que se elija otra semana
 // del plan (pinned): en ese caso la semana queda fija aunque cambie la fecha.
-export function createLog({ sid, date = today(), week = null }) {
-  const own = weekOf(date);
+export function createLog({ sid, date = today(), bid = null, week = null }) {
+  const own = where(date);
+  const block = (bid && blockById(bid)) || own.block;
+  const wk = week ?? own.week;
   const id = newId();
   state.logs[id] = {
     id,
     sid,
-    week: week ?? own,
-    pinned: week != null && week !== own,
+    bid: block.id,
+    btype: block.type,
+    bweeks: block.weeks,
+    week: wk,
+    pinned: block.id !== own.block.id || wk !== own.week,
     date,
     created: Date.now(),
     startedAt: null,
@@ -265,7 +369,10 @@ export function setDate(id, iso) {
   const log = getLog(id);
   if (!log) return;
   log.date = iso;
-  if (!log.pinned) log.week = weekOf(iso);
+  if (!log.pinned) {
+    const w = where(iso);
+    Object.assign(log, { bid: w.block.id, btype: w.block.type, bweeks: w.block.weeks, week: w.week });
+  }
   persist(true);
   emit();
 }
@@ -334,15 +441,15 @@ export function logsOn(iso) {
 }
 
 // Cuántas veces hiciste cada tipo de workout en la semana, contra la meta.
-export function weekTargets(week) {
-  const logs = allLogs().filter((l) => l.week === week);
-  return TARGETS.map((t) => {
+export function weekTargets(block, week) {
+  const logs = allLogs().filter((l) => l.bid === block.id && l.week === week);
+  return BLOCK_TYPES[block.type].targets.map((t) => {
     const mine = logs.filter((l) => t.sids.includes(l.sid));
     return { ...t, done: mine.filter(isDone).length, planned: mine.filter((l) => !isDone(l)).length };
   });
 }
-export function weekProgress(week) {
-  const t = weekTargets(week);
+export function weekProgress(block, week) {
+  const t = weekTargets(block, week);
   return { done: t.reduce((a, x) => a + Math.min(x.done, x.n), 0), total: t.reduce((a, x) => a + x.n, 0) };
 }
 
@@ -372,7 +479,7 @@ export function intensityHint(iso, sid, exceptId = null) {
 // Progreso de un registro: series hechas / series planificadas.
 export function completion(log) {
   if (!log) return { total: 0, done: 0, pct: 0 };
-  const s = sessionFor(log.sid, log.week);
+  const s = sessionFor(log.sid, log.week, blockOfLog(log));
   let total = 0;
   let done = 0;
   for (const it of s.items) {
@@ -427,19 +534,20 @@ export function matchResult(log) {
 
 const round = (v, step) => Math.round(v / step) * step;
 
-// Mira la última vez que se hizo el ejercicio (cualquier semana) antes de este registro.
-// ctx: { id, week, date } del registro o de la vista previa.
+// Mira la última vez que se hizo el ejercicio, en un bloque del mismo tipo (las reps cambian entre
+// hipertrofia, fuerza y mantenimiento), antes de este registro.
+// ctx: { id, sid, block, week, date } del registro o de la vista previa.
 export function suggestion(itemId, ctx) {
   const base = findItem(itemId);
   if (!base?.main) return null;
   const sets = (l) => (l.entries[itemId]?.sets || []).filter((x) => x.done && Number(x.kg) > 0);
   const last = allLogs()
-    .filter((l) => l.id !== ctx.id && l.date <= ctx.date && sets(l).length)
+    .filter((l) => l.id !== ctx.id && l.date <= ctx.date && l.btype === ctx.block.type && sets(l).length)
     .sort((a, b) => b.date.localeCompare(a.date) || byTime(b, a))[0];
   if (!last) return null;
 
   const done = sets(last);
-  const planned = sessionFor(last.sid, last.week).items.find((x) => x.id === itemId);
+  const planned = sessionFor(last.sid, last.week, blockOfLog(last)).items.find((x) => x.id === itemId);
   const kg = Math.max(...done.map((x) => Number(x.kg)));
   const rpes = done.map((x) => Number(x.rpe)).filter((x) => x > 0);
   const maxRpe = rpes.length ? Math.max(...rpes) : null;
@@ -447,8 +555,7 @@ export function suggestion(itemId, ctx) {
   const allSets = done.length >= (planned?.sets || 0);
   const pain = Number(last.pain) || 0;
   const step = base.step || 2.5;
-  const sid = sessionOfItem(itemId);
-  const target = sessionFor(sid, ctx.week).items.find((x) => x.id === itemId)?.kg ?? null;
+  const target = sessionFor(ctx.sid, ctx.week, ctx.block).items.find((x) => x.id === itemId)?.kg ?? null;
   const when = last.date === ctx.date ? 'hoy' : `${dayNameOf(last.date).toLowerCase()} ${parseDate(last.date).getDate()}`;
   const from = `Última vez (${when}): ${fmtKg(kg)}`;
 
@@ -459,7 +566,7 @@ export function suggestion(itemId, ctx) {
     kgNext = Math.max(step, Math.min(round(kg * 0.95, step), kg - step)); // al menos un escalón abajo
     why = pain >= 4 ? `dolor ${pain}/10` : !repsOk ? 'reps incompletas' : `RPE máx ${maxRpe}`;
   } else if (maxRpe <= 7 && allSets) {
-    if (last.week === ctx.week) why = `RPE máx ${maxRpe}; ya lo hiciste esta semana, repetí la carga`;
+    if (last.bid === ctx.block.id && last.week === ctx.week) why = `RPE máx ${maxRpe}; ya lo hiciste esta semana, repetí la carga`;
     else {
       kgNext = kg + step;
       why = `RPE máx ${maxRpe}`;
@@ -509,7 +616,7 @@ export function importJSON(text) {
 }
 
 export function resetAll() {
-  state = { v: 2, settings: { ...state.settings }, logs: {} };
+  state = withBlocks({ v: 2, settings: { ...state.settings }, logs: {} });
   persist(true);
   emit();
 }
@@ -517,13 +624,14 @@ export function resetAll() {
 // CSV con las columnas de la hoja "Registro" de la planilla original, más el workout al final.
 // "Día" es el día real en que entrenaste.
 export function exportCSV() {
-  const head = ['Fecha', 'Semana', 'Día', 'Ejercicio', 'Carga planificada', 'Carga realizada', 'Series completadas', 'Reps', 'RPE (1–10)', 'Dolor (0–10)', 'Sueño / fatiga / notas', 'Workout'];
+  const head = ['Fecha', 'Semana', 'Día', 'Ejercicio', 'Carga planificada', 'Carga realizada', 'Series completadas', 'Reps', 'RPE (1–10)', 'Dolor (0–10)', 'Sueño / fatiga / notas', 'Workout', 'Bloque'];
   const rows = [head];
   const logs = allLogs()
     .filter(isDone)
     .sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b));
   for (const log of logs) {
-    const s = sessionFor(log.sid, log.week);
+    const blk = blockOfLog(log);
+    const s = sessionFor(log.sid, log.week, blk);
     const notes = [log.sleep ? `Sueño ${log.sleep}/5` : '', log.rpe ? `RPE sesión ${log.rpe}` : '', log.notes || ''].filter(Boolean).join(' · ');
     // Ejercicios que ya no están en el plan, pero quedaron registrados.
     const extra = Object.keys(log.entries)
@@ -549,7 +657,7 @@ export function exportCSV() {
         reps = done.map((x) => x.reps || '').filter(Boolean).join(' / ');
         rpe = done.map((x) => x.rpe || '').filter(Boolean).join(' / ');
       }
-      rows.push([log.date, log.week, dayNameOf(log.date), it.name, it.load, real, single ? 1 : done.length, reps, rpe, log.pain ?? '', notes, s.title]);
+      rows.push([log.date, log.week, dayNameOf(log.date), it.name, it.load, real, single ? 1 : done.length, reps, rpe, log.pain ?? '', notes, s.title, BLOCK_TYPES[blk.type].name]);
     }
   }
   // Punto y coma: Excel en español lo espera; Numbers y Google Sheets lo detectan igual.

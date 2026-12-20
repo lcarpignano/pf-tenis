@@ -1,9 +1,11 @@
-# PF Tenis · Plan de 8 semanas
+# PF Tenis · Temporada por bloques
 
 Web app instalable (PWA) para seguir un plan de preparación física para tenis: registro de sesiones, progreso y timer por serie.
 Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para usarse en el iPhone durante el entrenamiento.
 
 ## Qué hace
+
+- **Temporada por bloques**: hipertrofia inferior, fuerza y potencia (el plan de 8 semanas), mantenimiento en torneos y transición. Cada bloque tiene sus workouts y metas semanales. Se editan en **Plan → Editar temporada**: orden, semanas, tipo, y un año sugerido de 52 semanas que empieza a mediados de diciembre. Cada registro queda en su bloque y semana; las sugerencias de carga comparan solo con bloques del mismo tipo.
 
 - **Plan de 8 semanas** con series, repeticiones, carga objetivo, descanso e indicaciones por ejercicio. La semana 8 es de descarga.
 - **Workouts libres**: cada día elegís qué hacer. Puede haber dos o más en un día, o el mismo varias veces en la semana. Se pueden planificar para más adelante o cargar días pasados. Cada registro usa las cargas de la semana de su fecha; desde **Plan** también se puede usar otra semana.
@@ -54,7 +56,8 @@ Los cambios respecto del plan original están en la app, en **Ajustes → Guía 
 
 ## Estructura
 
-- `js/plan.js`: workouts, ejercicios, metas semanales y guía. Cada campo puede ser un valor fijo o un array de 8 valores (uno por semana).
+- `js/plan.js`: workouts, ejercicios, tipos de bloque (`BLOCK_TYPES`, con sus workouts y metas), año sugerido y guía. Cada campo puede ser un valor fijo o un array de 8 valores; el último es la semana de descarga (ver `wv`).
+- La temporada se guarda en `settings.startDate` + `settings.blocks` (`[{ id, type, weeks }]`); cada registro guarda `bid`, `btype` y `week`.
 - `js/info.js`: el contenido del botón ⓘ, por id de ejercicio. Si agregás un ejercicio, sumá su info acá.
 - `js/store.js`: datos. Cada registro es `{ id, sid, week, date, entries, … }` en `localStorage` (`pftenis.v2`). Los datos de la versión anterior (`pftenis.v1`) se convierten la primera vez y esa clave queda como respaldo.
 - `js/app.js`: pantallas y eventos. `js/timer.js`, `js/audio.js` y `js/charts.js`: timer, sonido y gráficos.
