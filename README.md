@@ -18,7 +18,7 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
   - timer rápido y cronómetro.
 
   Tiene pitidos en los últimos 3 s, ±15 s, pausa, saltar fase y una vista a pantalla completa para verlo de lejos. Mantiene la pantalla encendida durante la sesión y sigue exacto aunque recargues la app.
-- **Sugerencia de carga por RPE** en los ejercicios principales (trap bar, clean & jerk, bulgarian, bench press, push press, remo y pulldown). Mira la última vez que lo hiciste:
+- **Sugerencia de carga por RPE** en los ejercicios principales (trap bar, clean & jerk, bulgarian, push press, landmine press y remo con mancuerna). Mira la última vez que lo hiciste:
   - si todas las series quedaron en RPE ≤ 7, sube (trap bar +5 kg, el resto +2,5 kg);
   - con RPE 8, repite la carga;
   - con RPE ≥ 9, reps incompletas o dolor ≥ 4, baja (≈5%, como mínimo un escalón);
@@ -38,7 +38,7 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
 |---|---|---|
 | Fuerza tren inferior + potencia | Lunes | Dos complejos pliométricos, **clean & jerk** desde colgado, y superseries: trap bar 3×5 + push ups, bulgarian 3×6 + pull ups, Nordic curl + core, trío gemelos + Copenhagen + sóleo (≈65 min) |
 | Tenis · entrenamiento | Martes | Minutos, RPE y notas |
-| Fuerza tren superior + core | Miércoles | Balón medicinal rotacional + rotación externa, superseries push press + pulldown, bench press 4×5 + remo, dips + face pull, core (≈50 min) |
+| Fuerza tren superior + core | Miércoles | Balón medicinal rotacional + rotación externa, superseries por estación: push press + chin ups (rack), landmine press + remo con mancuerna, dips + face pull con banda (paralelas), core. Sin bench ni poleas (≈50 min) |
 | Recuperación activa (opcional) | Jueves | Bici suave zona 2 o movilidad |
 | Tenis · partido | Viernes | Activación de 8 min (opcional), resultado, minutos y RPE |
 | Norwegian 4×4 | Sábado | 4×4 en bici (3–4 intervalos según la semana) |

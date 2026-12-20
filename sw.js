@@ -1,5 +1,5 @@
 // Service worker: guarda la app para que funcione sin conexión en el gimnasio o la cancha.
-const CACHE = 'pftenis-v5';
+const CACHE = 'pftenis-v6';
 const ASSETS = [
   './',
   'index.html',
