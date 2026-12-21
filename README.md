@@ -6,7 +6,8 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
 ## Qué hace
 
 - **Bloques a tu ritmo**: hipertrofia inferior, fuerza y potencia (el plan de 8 semanas), mantenimiento en torneos y transición. En **Plan → Bloques** ves cada tipo con su descripción, su duración sugerida, sus metas por semana y sus workouts. Lo empezás el día que elijas y dura hasta que lo termines o empieces otro (el anterior se cierra solo el día antes). También se puede reanudar un bloque, corregir su fecha de inicio o borrarlo si lo empezaste por error. Cada registro queda en el bloque y la semana de su fecha; las sugerencias de carga comparan solo con bloques del mismo tipo.
-- **Hipertrofia inferior**: dos días de piernas, con un ejercicio de cadera y uno de rodilla para los isquios en cada uno (rumano + Nordic, hip thrust + curl femoral), goblet con talones elevados para el cuádriceps y el esfuerzo en olas de RPE 7 a 9. Sin trabajo directo de gemelos ni sóleo: ya se cargan en la pliometría y el tenis.
+- **Hipertrofia inferior**: dos días de piernas, con un ejercicio de cadera y uno de rodilla para los isquios en cada uno (rumano y Nordic en el A; hip thrust y curl femoral en el B), goblet con talones elevados para el cuádriceps y el esfuerzo en olas de RPE 7 a 9. Sin trabajo directo de gemelos ni sóleo: ya se cargan en la pliometría y el tenis.
+- **Superseries con criterio**: el ejercicio que manda en cada día (trap bar, sentadilla, rumano, clean & jerk; bulgarian y hip thrust en hipertrofia B) va solo, con descanso completo. Las superseries juntan ejercicios que no compiten por músculos, agarre ni tronco: piernas con empuje o tirón de brazos, isquios con cuádriceps, y empuje con tirón en el tren superior. El core va al final.
 - **Semanas sin límite**: se cuentan desde el día en que empezó el bloque. En hipertrofia y fuerza la semana 8 es de descarga; si seguís, se mantiene la estructura de la semana 7 y la descarga vuelve cada 8 semanas.
 
 - **Plan de 8 semanas** con series, repeticiones, carga objetivo, descanso e indicaciones por ejercicio. La semana 8 es de descarga.
@@ -41,7 +42,7 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
 
 | Workout | Día sugerido | Contenido |
 |---|---|---|
-| Fuerza tren inferior + potencia | Lunes | Dos complejos pliométricos, **clean & jerk** desde colgado, y superseries: trap bar 3×5 + push ups, bulgarian 3×6 + pull ups, Nordic curl + core, Copenhagen (≈60 min) |
+| Fuerza tren inferior + potencia | Lunes | Dos complejos pliométricos, **clean & jerk** desde colgado, trap bar 3×5 solo, y superseries de ejercicios que no compiten: bulgarian 3×6 + push ups, Nordic curl + pull ups, Copenhagen + core (≈65 min) |
 | Tenis · entrenamiento | Martes | Minutos, RPE y notas |
 | Fuerza tren superior + core | Miércoles | Balón medicinal rotacional + rotación externa, superseries por estación: push press + chin ups (rack), landmine press + remo con mancuerna, dips + face pull con banda (paralelas), core. Sin bench ni poleas (≈50 min) |
 | Recuperación activa (opcional) | Jueves | Bici suave zona 2 o movilidad |

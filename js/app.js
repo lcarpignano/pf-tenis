@@ -7,7 +7,7 @@ import { startTimer, stopTimer, onTimer, restoreTimer, active as activeTimer, wa
 import { lineChart, barChart, wireCharts } from './charts.js';
 
 const view = document.getElementById('view');
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 
 // ---------- Utilidades ----------
 

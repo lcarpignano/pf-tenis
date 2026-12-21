@@ -71,14 +71,14 @@ export const INFO = {
     alt: 'Sin trap bar: peso muerto con barra recta con un 10–15% menos, o sentadilla frontal.',
   },
   pushups: {
-    why: 'Suma empuje de pecho y hombro en el descanso del trap bar, sin alargar la sesión. Como la escápula se mueve libre, es amable con el hombro.',
+    why: 'Suma empuje de pecho y hombro entre series del bulgarian, sin alargar la sesión: no comparte músculos ni agarre con las piernas. Como la escápula se mueve libre, es amable con el hombro.',
     goal: 'Resistencia de empuje y estabilidad de escápula y tronco.',
     how: [
       'Manos un poco más abiertas que los hombros, cuerpo en bloque de la cabeza a los talones.',
       'Bajá con los codos a unos 45° del torso, hasta que el pecho casi toque el piso.',
       'Empujá y, arriba, separá las escápulas como si quisieras alejarte del piso.',
     ],
-    avoid: 'Dejar caer la cadera o llegar al fallo: después viene otra serie de trap bar.',
+    avoid: 'Dejar caer la cadera o llegar al fallo: después viene otra serie de bulgarian.',
     alt: 'Si son fáciles, sumá lastre. Si cuesta llegar a las reps, manos sobre un banco.',
   },
   bss: {
