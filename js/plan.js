@@ -36,8 +36,8 @@ export const SESSIONS = {
     day: 'lun',
     intense: true,
     est: 65,
-    desc: 'Pliometría combinada, clean & jerk, trap bar, bulgarian, Nordic y pantorrilla.',
-    note: 'Primero lo explosivo, con descanso completo. Después superseries: hacé una serie de 1, pasá a 2 (y a 3 en el trío), descansá y repetí.',
+    desc: 'Pliometría combinada, clean & jerk, trap bar, bulgarian, Nordic y Copenhagen.',
+    note: 'Primero lo explosivo, con descanso completo. Después superseries: hacé una serie de 1, pasá a 2, descansá y repetí.',
     items: [
       {
         id: 'cal_lun',
@@ -184,23 +184,8 @@ export const SESSIONS = {
         cue: 'Control anti-extensión y anti-rotación. Después del descanso, volvé a C1.',
       },
       {
-        id: 'gemelo',
-        block: 'Trío D · Gemelos + Copenhagen + sóleo',
-        ss: 'D1',
-        name: 'Elevación de gemelos a una pierna',
-        track: 'load',
-        unit: 'kg',
-        sets: W(3, 3, 3, 3, 3, 3, 3, 2),
-        reps: W('12 por lado', '12 por lado', '15 por lado', '15 por lado', '15 por lado', '12 por lado', '12 por lado', '10 por lado'),
-        load: W('Peso corporal', 'Peso corporal', 'Peso corporal', 'Peso corporal', 'Peso corporal', '+ mancuerna', '+ mancuerna', 'Peso corporal'),
-        rest: 0,
-        restLabel: 'sin pausa → D2',
-        cue: 'RPE 7, recorrido completo y pausa arriba. Semanas 6–7: sumá una mancuerna en la mano del mismo lado.',
-      },
-      {
         id: 'copenhagen',
-        block: 'Trío D · Gemelos + Copenhagen + sóleo',
-        ss: 'D2',
+        block: 'Aductores',
         name: 'Copenhagen plank',
         track: 'time',
         sets: W(2, 2, 2, 2, 2, 3, 3, 2),
@@ -208,23 +193,9 @@ export const SESSIONS = {
         sides: 2,
         reps: W('20 s por lado', '20 s por lado', '25 s por lado', '25 s por lado', '30 s por lado', '30 s por lado', '30 s por lado', '20 s por lado'),
         load: 'Peso corporal',
-        rest: 0,
-        restLabel: 'sin pausa → D3',
-        cue: 'Progresión conservadora: si molesta la ingle, apoyá la rodilla (palanca corta). Si el sóleo tiene una serie más, hacela sola.',
-      },
-      {
-        id: 'soleo',
-        block: 'Trío D · Gemelos + Copenhagen + sóleo',
-        ss: 'D3',
-        name: 'Sóleo: elevación de talones con rodilla flexionada',
-        track: 'load',
-        unit: 'kg',
-        sets: W(2, 2, 3, 3, 3, 3, 3, 2),
-        reps: '15',
-        load: 'Ajustar (máquina sentado o mancuerna sobre las rodillas)',
         rest: 60,
         restLabel: '60 s',
-        cue: 'Protege el tendón de Aquiles. Después del descanso, volvé a D1. Si a algún ejercicio le toca una serie menos, salteálo en esa vuelta.',
+        cue: 'Progresión conservadora: si molesta la ingle, apoyá la rodilla (palanca corta).',
       },
     ],
   },
@@ -542,8 +513,8 @@ export const SESSIONS = {
     day: 'lun',
     intense: true,
     est: 65,
-    desc: 'Sentadilla, peso muerto rumano, Nordic, gemelos y sóleo, con un complejo pliométrico corto.',
-    note: 'Más volumen y más reps que en fuerza: 8–10 reps, quedándote a 2–3 del fallo. Primero el complejo pliométrico, corto y fresco; después superseries.',
+    desc: 'Sentadilla, peso muerto rumano, Nordic y goblet con talones elevados, con un complejo pliométrico corto.',
+    note: 'Más volumen y más reps que en fuerza. El esfuerzo sube en olas: semanas 1–4 de RPE 7 a 8,5 y semanas 5–7 de 7,5 a 9 (sentadilla y rumano, nunca más de 8,5). Primero el complejo pliométrico, corto y fresco; después superseries.',
     items: [
       { id: 'cal_lun', block: 'Calentamiento', name: 'Bici + movilidad tobillo/cadera + activación glúteos', track: 'check', sets: 1, work: 600, reps: '10 min', load: 'Suave', rest: 0, restLabel: '—', cue: 'Preparar, no fatigar.' },
       {
@@ -571,16 +542,15 @@ export const SESSIONS = {
         sets: W(3, 3, 4, 4, 4, 4, 4, 2),
         reps: W('10', '10', '10', '10', '8', '8', '8', '8'),
         repsN: W(10, 10, 10, 10, 8, 8, 8, 8),
-        load: W('RPE 7', 'RPE 7', 'RPE 7', 'RPE 7–8', 'RPE 8', 'RPE 8', 'RPE 8', '≈70% · descarga'),
+        load: W('RPE 7', 'RPE 7,5', 'RPE 8', 'RPE 8,5', 'RPE 7,5', 'RPE 8', 'RPE 8,5', '≈70% · descarga'),
         rest: 45,
         restLabel: '45 s → A2',
-        cue: 'Bajada controlada en 2–3 s y profundidad cómoda para la rodilla. La semana 1 elegí una carga de RPE 7; después la app sugiere la siguiente.',
+        cue: 'Antes, 2–3 series subiendo el peso (por ejemplo 8 reps con barra, 5 al 60%, 3 al 80%). Bajada controlada en 2–3 s, rodillas hacia adelante y profundidad cómoda para la rodilla. La semana 1 elegí una carga de RPE 7; después la app sugiere la siguiente.',
       },
       { id: 'core_lun', block: 'Superserie A · Sentadilla + core (rack)', ss: 'A2', name: 'Dead bug + Pallof press', track: 'check', sets: W(3, 3, 4, 4, 4, 4, 4, 2), reps: '10 por lado / 12', load: 'Liviano', rest: 120, restLabel: '2 min', cue: 'Control anti-extensión y anti-rotación. Después del descanso, volvé a A1.' },
       {
         id: 'rdl',
-        block: 'Superserie B · Peso muerto rumano + gemelos',
-        ss: 'B1',
+        block: 'Peso muerto rumano',
         name: 'Peso muerto rumano',
         track: 'load',
         main: true,
@@ -591,13 +561,26 @@ export const SESSIONS = {
         repsN: 10,
         kg: W(90, 90, 92.5, 95, 95, 97.5, 100, 75),
         load: W('90 kg', '90 kg', '92,5 kg', '95 kg', '95 kg', '97,5 kg', '100 kg', '≈75 kg'),
-        rest: 45,
-        restLabel: '45 s → B2',
-        cue: 'Cadera atrás y barra pegada a las piernas, hasta sentir el estiramiento del isquio. RPE 7–8.',
+        rest: 120,
+        restLabel: '2 min',
+        cue: 'Cadera atrás y barra pegada a las piernas, hasta sentir el estiramiento del isquio. RPE 7 a 8,5 según la semana, nunca más: la espalda manda.',
       },
-      { id: 'gemelo', block: 'Superserie B · Peso muerto rumano + gemelos', ss: 'B2', name: 'Elevación de gemelos a una pierna', track: 'load', unit: 'kg', sets: W(3, 3, 3, 3, 4, 4, 4, 2), reps: '12–15 por lado', load: '+ mancuerna', rest: 90, restLabel: '90 s', cue: 'Recorrido completo, pausa arriba y bajada lenta. Después del descanso, volvé a B1.' },
-      { id: 'nordic', block: 'Superserie C · Nordic + sóleo', ss: 'C1', name: 'Nordic curl', track: 'reps', sets: W(2, 3, 3, 3, 3, 3, 3, 2), reps: W('5', '5', '5', '6', '6', '6', '6', '4'), load: 'Peso corporal (asistido con banda si hace falta)', rest: 0, restLabel: 'sin pausa → C2', cue: 'Bajada lo más lenta posible (3–5 s). Es el ejercicio que más agujetas deja: respetá la progresión.' },
-      { id: 'soleo', block: 'Superserie C · Nordic + sóleo', ss: 'C2', name: 'Sóleo: elevación de talones con rodilla flexionada', track: 'load', unit: 'kg', sets: W(2, 3, 3, 3, 3, 3, 3, 2), reps: '15–20', load: 'Mancuerna sobre las rodillas', rest: 75, restLabel: '75 s', cue: 'Protege el tendón de Aquiles. Después del descanso, volvé a C1.' },
+      { id: 'nordic', block: 'Superserie C · Nordic + goblet con talones elevados', ss: 'C1', name: 'Nordic curl', track: 'reps', sets: W(2, 3, 3, 3, 3, 3, 3, 2), reps: W('5', '5', '5', '6', '6', '6', '6', '4'), load: 'Peso corporal (asistido con banda si hace falta)', rest: 0, restLabel: 'sin pausa → C2', cue: 'Bajada lo más lenta posible (3–5 s). Es el ejercicio que más agujetas deja: respetá la progresión.' },
+      {
+        id: 'goblet_talon',
+        block: 'Superserie C · Nordic + goblet con talones elevados',
+        ss: 'C2',
+        name: 'Sentadilla goblet con talones elevados',
+        track: 'load',
+        unit: 'kg',
+        sets: W(2, 2, 3, 3, 3, 3, 3, 2),
+        reps: '12–15',
+        repsN: 12,
+        load: W('RPE 8', 'RPE 8', 'RPE 8,5', 'RPE 8,5', 'RPE 8,5', 'RPE 9', 'RPE 9', 'RPE 6 · descarga'),
+        rest: 90,
+        restLabel: '90 s',
+        cue: 'Talones sobre un disco de 5–10 kg y la mancuerna pegada al pecho. Bajá en 3 s hasta abajo, con las rodillas hacia adelante. Después del descanso, volvé a C1.',
+      },
     ],
   },
 
@@ -608,7 +591,7 @@ export const SESSIONS = {
     day: 'jue',
     intense: true,
     est: 60,
-    desc: 'Bulgarian, step-up, hip thrust y Copenhagen, con un complejo pliométrico corto.',
+    desc: 'Bulgarian, step-up, hip thrust, curl femoral y Copenhagen, con un complejo pliométrico corto.',
     note: 'El trabajo a una pierna es el más parecido a la cancha. Cada superserie en un solo lugar: mancuernas y barra, banco, banco con barra.',
     items: [
       { id: 'cal_lun', block: 'Calentamiento', name: 'Bici + movilidad tobillo/cadera + activación glúteos', track: 'check', sets: 1, work: 600, reps: '10 min', load: 'Suave', rest: 0, restLabel: '—', cue: 'Preparar, no fatigar.' },
@@ -629,7 +612,7 @@ export const SESSIONS = {
         load: W('17,5 kg c/u', '17,5 kg c/u', '17,5 kg c/u', '20 kg c/u', '20 kg c/u', '20 kg c/u', '22,5 kg c/u', '15 kg c/u'),
         rest: 45,
         restLabel: '45 s → A2',
-        cue: 'Más reps y menos peso que en fuerza. Bajada en 2 s; RPE 7–8.',
+        cue: 'Más reps y menos peso que en fuerza. Bajada en 2 s. La última serie puede llegar a RPE 8–9 (1–2 reps en reserva).',
       },
       { id: 'pullups', block: 'Superserie A · Bulgarian + pull ups', ss: 'A2', name: 'Pull ups', track: 'load', unit: 'kg', sets: W(3, 3, 3, 4, 4, 4, 4, 2), reps: W('6', '6', '7', '7', '8', '8', '8', '5'), load: 'Peso corporal (anotá lastre en kg si usás)', rest: 90, restLabel: '90 s', cue: 'RPE 7, sin balanceo. Después del descanso, volvé a A1.' },
       {
@@ -644,7 +627,7 @@ export const SESSIONS = {
         sets: W(3, 3, 3, 3, 3, 3, 3, 2),
         reps: '10 por lado',
         repsN: 10,
-        load: W('RPE 7', 'RPE 7', 'RPE 7–8', 'RPE 7–8', 'RPE 8', 'RPE 8', 'RPE 8', '≈70% · descarga'),
+        load: W('RPE 7', 'RPE 7,5', 'RPE 8', 'RPE 8,5', 'RPE 8', 'RPE 8,5', 'RPE 9', '≈70% · descarga'),
         rest: 0,
         restLabel: 'sin pausa → B2',
         cue: 'Banco a la altura de la rodilla. Subí empujando con la pierna de arriba, sin impulsarte con la de abajo, y bajá en 2 s.',
@@ -652,7 +635,7 @@ export const SESSIONS = {
       { id: 'copenhagen', block: 'Superserie B · Step-up + Copenhagen (banco)', ss: 'B2', name: 'Copenhagen plank', track: 'time', sets: W(2, 2, 3, 3, 3, 3, 3, 2), work: W(20, 25, 25, 30, 30, 30, 30, 20), sides: 2, reps: W('20 s por lado', '25 s por lado', '25 s por lado', '30 s por lado', '30 s por lado', '30 s por lado', '30 s por lado', '20 s por lado'), load: 'Peso corporal', rest: 75, restLabel: '75 s', cue: 'En el mismo banco del step-up. Si molesta la ingle, apoyá la rodilla. Después del descanso, volvé a B1.' },
       {
         id: 'hipthrust',
-        block: 'Superserie C · Hip thrust + gemelos',
+        block: 'Superserie C · Hip thrust + curl femoral',
         ss: 'C1',
         name: 'Hip thrust con barra',
         track: 'load',
@@ -662,12 +645,26 @@ export const SESSIONS = {
         sets: W(3, 3, 3, 3, 3, 3, 3, 2),
         reps: '12',
         repsN: 12,
-        load: W('RPE 7', 'RPE 7', 'RPE 7–8', 'RPE 7–8', 'RPE 8', 'RPE 8', 'RPE 8', '≈70% · descarga'),
-        rest: 0,
-        restLabel: 'sin pausa → C2',
+        load: W('RPE 7', 'RPE 7,5', 'RPE 8', 'RPE 8,5', 'RPE 8', 'RPE 8,5', 'RPE 9', '≈70% · descarga'),
+        rest: 45,
+        restLabel: '45 s → C2',
         cue: 'Espalda alta en el banco, mentón al pecho. Pausa de 1 s arriba apretando glúteos, sin arquear la lumbar.',
       },
-      { id: 'gemelo', block: 'Superserie C · Hip thrust + gemelos', ss: 'C2', name: 'Elevación de gemelos a una pierna', track: 'load', unit: 'kg', sets: W(2, 2, 3, 3, 3, 3, 3, 2), reps: '12–15 por lado', load: '+ mancuerna', rest: 75, restLabel: '75 s', cue: 'Recorrido completo y pausa arriba. Después del descanso, volvé a C1.' },
+      {
+        id: 'curl_fem',
+        block: 'Superserie C · Hip thrust + curl femoral',
+        ss: 'C2',
+        name: 'Curl femoral',
+        track: 'load',
+        unit: 'kg',
+        sets: W(3, 3, 3, 3, 4, 4, 4, 2),
+        reps: '10–15',
+        repsN: 10,
+        load: W('RPE 8', 'RPE 8', 'RPE 8,5', 'RPE 8,5', 'RPE 8,5', 'RPE 9', 'RPE 9', 'RPE 6 · descarga'),
+        rest: 90,
+        restLabel: '90 s',
+        cue: 'Sentado en máquina si tu gimnasio la tiene. Si no: con fitball o deslizadores, o acostado en el banco con una mancuerna entre los pies y las puntas estiradas, para que no ayuden los gemelos. Bajá en 3 s. Después del descanso, volvé a C1.',
+      },
     ],
   },
 
@@ -690,7 +687,6 @@ export const SESSIONS = {
       { id: 'landmine', block: 'Superserie B · Bulgarian + landmine press', ss: 'B2', name: 'Landmine press a un brazo', track: 'load', main: true, step: 2.5, unit: 'kg', sets: 2, reps: '6 por lado', repsN: 6, load: 'RPE 7', rest: 90, restLabel: '90 s', conditional: 'Hombro', cue: 'Empuje en diagonal, amable con el hombro. Después del descanso, volvé a B1.' },
       { id: 'nordic', block: 'Superserie C · Nordic + Copenhagen', ss: 'C1', name: 'Nordic curl', track: 'reps', sets: 2, reps: '4', load: 'Peso corporal', rest: 0, restLabel: 'sin pausa → C2', cue: 'Dosis mínima para mantener la protección del isquio.' },
       { id: 'copenhagen', block: 'Superserie C · Nordic + Copenhagen', ss: 'C2', name: 'Copenhagen plank', track: 'time', sets: 2, work: 25, sides: 2, reps: '25 s por lado', load: 'Peso corporal', rest: 60, restLabel: '60 s', cue: 'Después del descanso, volvé a C1.' },
-      { id: 'gemelo', block: 'Tendones', name: 'Elevación de gemelos a una pierna', track: 'load', unit: 'kg', sets: 2, reps: '12 por lado', load: 'Peso corporal o + mancuerna', rest: 45, restLabel: '45 s', cue: 'Mantener el tendón de Aquiles en forma durante la temporada.' },
     ],
   },
 
@@ -725,6 +721,7 @@ export const BLOCK_TYPES = {
     short: 'Hipertrofia',
     color: '#c58cff',
     weeks: 8,
+    suggest: '6–8 semanas; la 8 es de descarga.',
     deload: true,
     desc: 'Masa muscular en piernas: más volumen, 8–12 reps. Pocos torneos: un tenis técnico y uno intenso por semana.',
     sessions: ['hip_a', 'tecnico', 'superior', 'hip_b', 'tenis', 'partido', 'recup', 'cardio'],
@@ -738,6 +735,8 @@ export const BLOCK_TYPES = {
       'Lunes hipertrofia A, miércoles tenis técnico, jueves hipertrofia B y el tenis intenso el sábado: 48 h o más después de piernas.',
       'Las 2 primeras semanas dan agujetas fuertes: si llegás muy cargado, sacá una serie por ejercicio.',
       'El 4×4 es opcional en este bloque; si lo hacés, que no caiga el día antes del tenis intenso.',
+      'Esfuerzo en olas: semanas 1–4 de RPE 7 a 8,5 y semanas 5–7 de 7,5 a 9; la 8 es descarga. Sentadilla y rumano nunca pasan de 8,5.',
+      'Para crecer: proteína 1,6–2,2 g por kilo por día, en comidas de 30–40 g; creatina 3–5 g por día; un superávit chico (a esta edad se gana grasa más fácil que músculo) y 7–9 h de sueño.',
     ],
   },
   fuerza: {
@@ -745,6 +744,7 @@ export const BLOCK_TYPES = {
     short: 'Fuerza',
     color: '#d6f23d',
     weeks: 8,
+    suggest: '8 semanas; la 8 es de descarga.',
     deload: true,
     desc: 'El plan de 8 semanas: pliometría, clean & jerk, trap bar y superseries, con 4×4.',
     sessions: ['inferior', 'tenis', 'tecnico', 'superior', 'recup', 'partido', 'cardio'],
@@ -761,6 +761,7 @@ export const BLOCK_TYPES = {
     short: 'Torneos',
     color: '#f2a23d',
     weeks: 8,
+    suggest: 'Mientras duren los torneos.',
     deload: false,
     desc: 'Prioridad cancha: una sesión corta y pesada por semana para no perder lo ganado.',
     sessions: ['mant', 'tenis', 'tecnico', 'partido', 'superior', 'recup', 'cardio'],
@@ -778,6 +779,7 @@ export const BLOCK_TYPES = {
     short: 'Transición',
     color: '#5ec8f2',
     weeks: 1,
+    suggest: '1–2 semanas, entre bloques.',
     deload: false,
     desc: 'Una o dos semanas suaves entre bloques: recuperar y llegar fresco al siguiente.',
     sessions: ['circuito', 'recup', 'tecnico', 'tenis', 'partido'],
@@ -805,7 +807,11 @@ export const SEASON_TEMPLATE = [
 // Compatibilidad: metas del plan de 8 semanas original.
 export const TARGETS = BLOCK_TYPES.fuerza.targets;
 
-export const isDeload = (blk, week) => !!(blk && BLOCK_TYPES[blk.type]?.deload && week === blk.weeks);
+// Semana de descarga: cada `weeks` semanas (8) en hipertrofia y fuerza. Sin bloque, la 8 (plan original).
+export const isDeload = (blk, week) => {
+  const t = blk ? BLOCK_TYPES[blk.type] : { deload: true, weeks: WEEKS };
+  return !!(t?.deload && week >= 1 && week % (t.weeks || WEEKS) === 0);
+};
 
 // Compatibilidad con registros de versiones anteriores (sesión = día fijo, y tenis 1 / tenis 2).
 export const LEGACY_IDS = { lun: 'inferior', mar: 'tenis', mie: 'superior', jue: 'recup', vie: 'tenis', sab: 'cardio', tenis1: 'tenis', tenis2: 'tenis' };
@@ -819,6 +825,8 @@ export const LEGACY_ITEMS = {
   act_lateral: 'Desplazamientos laterales + frenada',
   act_red: 'Aproximación a la red y recuperación',
   press: 'Press mancuernas agarre neutro',
+  gemelo: 'Elevación de gemelos a una pierna',
+  soleo: 'Sóleo: elevación de talones con rodilla flexionada',
   bench: 'Bench press',
   pulldown: 'Front lat pulldown en cable',
   remo: 'Remo con pecho apoyado',
@@ -834,16 +842,14 @@ export function mainLiftsOf(type) {
 }
 
 // Valor de un campo para una semana. Los arrays tienen 8 valores y el último es la descarga.
-// blk = { type, weeks } del bloque: en un bloque con descarga, su última semana usa el último valor;
-// el resto avanza por los valores 1..7 y se queda en el 7 si el bloque es más largo.
-// En bloques sin descarga nunca se usa el último valor.
+// Los bloques no tienen largo fijo: duran hasta que los terminás. La semana 1..7 avanza por los valores
+// 1..7; después se queda en la 7 (la carga la sigue marcando el RPE). En bloques con descarga, cada
+// `weeks` semanas del tipo (8) toca una semana de descarga. blk = { type } del bloque.
 export function wv(value, week, blk = null) {
   if (!Array.isArray(value)) return value;
   const n = value.length;
-  const len = blk?.weeks || WEEKS;
-  const deload = blk ? !!BLOCK_TYPES[blk.type]?.deload : true;
   const w = Math.max(week || 1, 1);
-  if (deload && w >= len) return value[n - 1];
+  if (isDeload(blk, w)) return value[n - 1];
   return value[Math.min(w, n - 1) - 1];
 }
 
@@ -873,8 +879,9 @@ export function findItem(id) {
 }
 
 export const GUIDE = [
-  ['Bloques', 'Hipertrofia (8 semanas, cuando hay pocos torneos) → fuerza y potencia (8) → mantenimiento durante los torneos, con semanas de transición entre medio. La última semana de hipertrofia y de fuerza es de descarga.'],
-  ['Hipertrofia', 'Dos sesiones de piernas (A bilateral, B unilateral) con 8–12 reps a RPE 7–8, sin llegar al fallo. Uno de los tenis pasa a clase técnica. Mantené 2 series de pliometría para no perder velocidad.'],
+  ['Bloques', 'Elegís qué bloque hacer y desde qué día (Plan → Bloques). Dura hasta que lo termines o empieces otro. Orden sugerido para el año: hipertrofia (6–8 semanas, cuando hay pocos torneos) → fuerza y potencia (8) → mantenimiento durante los torneos, con 1–2 semanas de transición entre medio.'],
+  ['Semanas dentro de un bloque', 'Se cuentan desde el día en que lo empezaste. En hipertrofia y fuerza la semana 8 es de descarga. Si seguís más allá, se mantiene la estructura de la semana 7, la carga la sigue sugiriendo el RPE y la descarga vuelve cada 8 semanas.'],
+  ['Hipertrofia', 'Dos sesiones de piernas (A bilateral, B unilateral) con 8–15 reps. Cada sesión tiene un ejercicio de cadera y uno de rodilla para los isquios. El esfuerzo sube en olas de RPE 7 a 9, sin llegar al fallo. Uno de los tenis pasa a clase técnica. Mantené 2 series de pliometría para no perder velocidad.'],
   ['Torneos', 'Una sesión de fuerza corta y pesada por semana, lejos del partido (ideal 72 h). Si llegás cargado, recortá el gimnasio, no el tenis.'],
   ['Distribución semanal', 'Las metas por semana dependen del bloque (se ven arriba de cada semana). En fuerza y potencia: 1 tren inferior, 1 tren superior, 2 de tenis y 1 de 4×4, más una recuperación opcional. Elegís libremente qué hacer cada día: podés hacer dos o más en un día, o repetir un workout en la semana.'],
   ['Cómo ordenarlos', 'Son intensos el tren inferior, el tenis y el 4×4. Evitá 3 días intensos seguidos (la app te avisa). Si hacés dos en un día, conviene tenis primero y gimnasio después, con varias horas en el medio, o sumar al tenis el tren superior en vez del inferior. Si repetís tren inferior o superior, dejá 48 h entre uno y otro. Guardá al menos un día de descanso completo.'],
@@ -896,6 +903,9 @@ export const GUIDE = [
 ];
 
 export const CHANGES = [
+  ['Cambiar un ejercicio en el momento', 'Botón ⇄ en cada ejercicio: elegís el motivo (dolor, fatiga o equipo) y una alternativa, escribís otro o lo salteás. Los cambios de equipo se pueden recordar para las próximas veces. Lo hecho con un cambio no se mezcla con la progresión del ejercicio original.'],
+  ['Hipertrofia: más isquios y cuádriceps', 'Curl femoral en el día B (isquios dos veces por semana) y goblet con talones elevados en el día A. El esfuerzo sube en olas de RPE 7 a 9. Basado en la evidencia actual y en artículos de T-Nation.'],
+  ['Bloques a tu ritmo', 'Elegís cuándo empieza cada bloque y lo terminás cuando decidas. En Plan → Bloques ves cada tipo con sus workouts antes de empezarlo.'],
   ['Bloques del año', 'La temporada se arma con bloques: hipertrofia inferior, fuerza y potencia, mantenimiento en torneos y transición. Cada uno tiene sus workouts y sus metas semanales. Se editan en Ajustes → Temporada.'],
   ['Tenis técnico', 'Nuevo workout de tenis de baja intensidad, para el día después de piernas pesadas. Cuenta para las metas de tenis.'],
   ['Tren superior sin bench ni poleas', 'El bench press sale por dolor de hombro y entra el landmine press a un brazo. Cada superserie se hace en un solo lugar: push press + chin ups en el rack, landmine + remo con mancuerna, dips + face pull con banda en las paralelas.'],
@@ -907,7 +917,7 @@ export const CHANGES = [
   ['Nordic curl en lugar de peso muerto rumano', 'El trap bar queda como única bisagra pesada, y el Nordic trabaja los isquios en excéntrico para prevenir desgarros.'],
   ['Balón medicinal rotacional', 'Potencia de rotación para el golpe, a la altura de la cadera. Solo si el hombro está sin dolor.'],
   ['Fuerza de empuje y superseries', 'Push press, landmine press y fondos en el tren superior; push ups y pull ups en el inferior. Los accesorios van en superseries para acortar las sesiones.'],
-  ['Accesorios que progresan', 'Copenhagen de 20 a 30 s, gemelos a una pierna y sóleo con rodilla flexionada (tendón de Aquiles).'],
+  ['Sin trabajo directo de gemelos', 'Los gemelos y el sóleo ya son grandes en proporción y se cargan en la pliometría y el tenis, así que no tienen ejercicios propios. El Copenhagen progresa de 20 a 30 s.'],
   ['Progresión guiada por RPE', 'La tabla queda como meta y la app sugiere la próxima carga según el RPE que registres.'],
 ];
 

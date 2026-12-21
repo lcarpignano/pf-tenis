@@ -1,12 +1,13 @@
 import { DAYS, SESSIONS, SESSION_ORDER, LEGACY_IDS, GUIDE, CHANGES, BASELINE, BLOCK_TYPES, BLOCK_ORDER, SEASON_TEMPLATE, isDeload, mainLiftsOf, sessionFor, findItem } from './plan.js';
 import { INFO } from './info.js';
+import { ALTS, REASONS } from './alts.js';
 import * as S from './store.js';
 import { sound, voice } from './audio.js';
 import { startTimer, stopTimer, onTimer, restoreTimer, active as activeTimer, wake, restPhases, workPhases, intervalPhases, stopwatchPhases } from './timer.js';
 import { lineChart, barChart, wireCharts } from './charts.js';
 
 const view = document.getElementById('view');
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 
 // ---------- Utilidades ----------
 
@@ -45,6 +46,7 @@ const CLOCK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="
 const CAL = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
 const CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
 const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+const SWAP = '<svg viewBox="0 0 24 24"><path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5"/></svg>';
 const INFO_I = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
 
@@ -59,7 +61,9 @@ const rpeSelect = (attrs, value) =>
 //   #/l/<id>           un registro
 //   #/plan/<bid>/3     semana 3 de un bloque (#/plan/3: del bloque actual)
 //   #/s/<bid>/3/hip_a  vista previa de un workout con las cargas de la semana 3 de un bloque
-//   #/temporada        bloques del año
+//   #/bloques          tipos de bloque y tus bloques
+//   #/bloque/hipertrofia  un tipo de bloque: sus workouts y empezarlo
+//   #/s/t:hipertrofia/1/hip_a  vista previa de un workout de un tipo de bloque
 //   #/progreso/<bid>   progreso de un bloque
 
 let cur = null; // { id, block, week, sid, date } en la vista de un workout (id = null en la vista previa)
@@ -71,18 +75,19 @@ function route() {
   closeSheet();
   cur = null;
   const tab = parts[0];
-  const tabOf = { s: 'plan', guia: 'mas', temporada: 'plan', l: 'hoy', d: 'hoy', add: 'hoy' };
+  const tabOf = { s: 'plan', guia: 'mas', temporada: 'plan', bloques: 'plan', bloque: 'plan', l: 'hoy', d: 'hoy', add: 'hoy' };
   document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[tab] || tab)));
   const now = S.position();
   if (tab === 'plan') {
     // #/plan/3 (versión anterior): semana 3 del bloque actual.
-    if (/^\d+$/.test(parts[1] || '')) renderPlan(now.block.id, Number(parts[1]));
+    if (/^\d+$/.test(parts[1] || '')) renderPlan(now.block?.id, Number(parts[1]));
     else renderPlan(parts[1] || now.block.id, Number(parts[2]) || null);
   } else if (tab === 's') {
     const old = /^\d+$/.test(parts[1] || '');
     const [bid, wk, sid] = old ? [now.block.id, parts[1], parts[2]] : [parts[1], parts[2], parts[3]];
     renderSession({ bid, week: Number(wk), sid: LEGACY_IDS[sid] || sid, date: S.today() });
-  } else if (tab === 'temporada') renderSeason();
+  } else if (tab === 'temporada' || tab === 'bloques') renderBlocks();
+  else if (tab === 'bloque') renderBlockType(parts[1]);
   else if (tab === 'l') renderSession({ id: parts[1] });
   else if (tab === 'd') renderDay(parts[1]);
   else if (tab === 'add') renderPicker(parts[1] || S.today());
@@ -99,22 +104,26 @@ const dayTitle = (iso) => (iso === S.today() ? 'Hoy' : cap(dayShort(iso)));
 const countItems = (s) => `${s.items.length} ${s.items.length === 1 ? 'bloque' : 'ejercicios'} · ~${s.est} min`;
 const btype = (b) => BLOCK_TYPES[b.type];
 const weekLabel = (b, w) => `${btype(b).short} · semana ${w}`;
+const weeksTxt = (n) => `${n} ${n === 1 ? 'semana' : 'semanas'}`;
+const fmtShort = (iso) => fmtIso(iso, { day: 'numeric', month: 'short' });
+const rangeOf = (b) => `${fmtShort(b.start)} – ${b.end ? fmtShort(b.end) : 'en curso'}`;
+const targetsText = (t) => t.targets.map((x) => `${x.n} ${x.label.toLowerCase()}`).join(' · ');
+// Un tipo de bloque sin empezar, para ver sus workouts (vista previa, semana 1).
+const typeBlock = (type) => ({ id: `t:${type}`, type, start: S.today(), end: null, weeks: 1, virtual: true, preview: true });
+// Semanas a partir de las cuales conviene pensar en cambiar de bloque.
+const longAfter = (type) => ({ transicion: 2, mantenimiento: Infinity })[type] ?? BLOCK_TYPES[type].weeks;
 const shortRange = (from, to) => `${fmtIso(from, { day: 'numeric', month: 'short' })} – ${fmtIso(to, { day: 'numeric', month: 'short' })}`;
 
-// Línea de tiempo de la temporada: un tramo por bloque, proporcional a sus semanas, con la marca de hoy.
+// Línea de tiempo de tus bloques: un tramo por bloque, proporcional a sus semanas.
 function seasonBar(selId = null) {
   const bl = S.blocks();
-  const total = bl.reduce((a, b) => a + b.weeks, 0);
-  const t = S.today();
-  const first = bl[0].start;
-  const last = bl[bl.length - 1].end;
-  const days = (a, b) => Math.round((S.parseDate(b) - S.parseDate(a)) / 86400000);
-  const nowPct = t >= first && t <= last ? (days(first, t) / (total * 7)) * 100 : null;
+  if (!bl.length) return '';
   const segs = bl
-    .map((b) => `<a class="sb-seg${b.id === selId ? ' on' : ''}" href="#/plan/${b.id}" style="flex:${b.weeks};--bc:${btype(b).color}" aria-label="${esc(`${btype(b).name}: ${shortRange(b.start, b.end)}`)}"><span>${b.weeks >= 3 ? esc(btype(b).short) : ''}</span></a>`)
+    .map((b) => `<a class="sb-seg${b.id === selId ? ' on' : ''}${b.active ? ' live' : ''}" href="#/plan/${b.id}" style="flex:${b.weeks};--bc:${btype(b).color}" aria-label="${esc(`${btype(b).name}: ${rangeOf(b)}`)}"><span>${b.weeks >= 2 || bl.length < 4 ? esc(btype(b).short) : ''}</span></a>`)
     .join('');
-  return `<div class="season-bar">${segs}${nowPct != null ? `<i class="sb-now" style="left:${nowPct}%"></i>` : ''}</div>
-    <div class="sb-dates"><span>${esc(fmtIso(first, { day: 'numeric', month: 'short', year: '2-digit' }))}</span><span>${esc(fmtIso(last, { day: 'numeric', month: 'short', year: '2-digit' }))}</span></div>`;
+  const last = bl[bl.length - 1];
+  return `<div class="season-bar">${segs}</div>
+    <div class="sb-dates"><span>${esc(fmtIso(bl[0].start, { day: 'numeric', month: 'short', year: '2-digit' }))}</span><span>${last.end ? esc(fmtIso(last.end, { day: 'numeric', month: 'short', year: '2-digit' })) : 'hoy'}</span></div>`;
 }
 
 // ---------- Tarjetas ----------
@@ -220,18 +229,22 @@ function renderToday() {
   html += running.map((l) => logCard(l, { big: true, showDate: l.date !== t })).join('');
 
   const b = pos.block;
-  if (pos.status === 'before') {
-    html += `<div class="banner"><b>La temporada empieza el ${fmtIso(b.start, { weekday: 'long', day: 'numeric', month: 'long' })}</b>
-      <span>${pos.daysToStart === 1 ? 'Falta 1 día' : `Faltan ${pos.daysToStart} días`}, con ${esc(btype(b).name.toLowerCase())}. Podés cambiarla en Plan → Temporada.</span></div>`;
-  } else if (pos.status === 'after') {
-    html += `<div class="banner good"><b>Temporada completada</b><span>Podés seguir registrando con las cargas de la última semana. Para seguir, agregá bloques en <a href="#/temporada"><u>Temporada</u></a>.</span></div>`;
+  const t0 = btype(b);
+  if (pos.status === 'none') {
+    html += `<div class="banner"><b>Elegí un bloque para empezar</b><span>Cada bloque tiene sus workouts y sus metas por semana, y dura hasta que lo termines.</span></div>
+      <a class="btn primary block" href="#/bloques">Ver bloques</a>`;
+  } else if (pos.status === 'before') {
+    html += `<div class="banner"><b>${esc(t0.name)} empieza el ${fmtIso(b.start, { weekday: 'long', day: 'numeric', month: 'long' })}</b>
+      <span>${pos.daysToStart === 1 ? 'Falta 1 día' : `Faltan ${pos.daysToStart} días`}. Podés cambiar la fecha en Plan.</span></div>`;
+  } else if (pos.status === 'gap') {
+    html += `<div class="banner"><b>No tenés un bloque en curso</b><span>Terminaste ${esc(t0.name.toLowerCase())} el ${esc(dayShort(b.end))}. Lo que registres usa las cargas de su última semana.</span></div>
+      <a class="btn primary block" href="#/bloques">Elegir el próximo bloque</a>`;
   } else {
     const { from, to } = S.weekRange(b, pos.week);
-    html += `<a class="block-head" href="#/plan/${b.id}/${pos.week}" style="--bc:${btype(b).color}"><b>${esc(btype(b).name)}</b><span>semana ${pos.week} de ${b.weeks}</span>${CHEV}</a>`;
+    html += `<a class="block-head" href="#/plan/${b.id}/${pos.week}" style="--bc:${t0.color}"><b>${esc(t0.name)}</b><span>semana ${pos.week} · ${b.end === t ? 'último día' : `desde el ${esc(dayShort(b.start))}`}</span>${CHEV}</a>`;
+    if (pos.week > longAfter(b.type)) html += `<div class="tip-box info">Llevás ${weeksTxt(pos.week)} de ${esc(t0.short.toLowerCase())}; está pensado para ${esc(t0.suggest.toLowerCase())} Podés seguir o <a href="#/bloques"><u>pasar al siguiente</u></a>.</div>`;
     html += `<div class="week-head"><span class="wk">Semana ${pos.week}</span><span class="muted">${shortRange(from, to)}</span>${isDeload(b, pos.week) ? '<span class="tag deload">Descarga</span>' : ''}</div>`;
     html += weekStrip(b, pos.week) + targetsRow(b, pos.week);
-    const next = S.blocks()[b.idx + 1];
-    if (next && pos.week === b.weeks) html += `<div class="tip-box info">La semana que viene empieza ${esc(btype(next).name.toLowerCase())} (${next.weeks} ${next.weeks === 1 ? 'semana' : 'semanas'}).</div>`;
   }
   html += loadHint(t);
   html += `<h2 class="section-title">Hoy</h2>${dayList(t, { skipRunning: true })}${addButton(t)}`;
@@ -253,7 +266,7 @@ function renderDay(iso) {
       </span>
     </nav>
     <header class="masthead plain"><div><h1>${esc(dayTitle(iso))}</h1><p>${esc(fmtIso(iso, { weekday: 'long', day: 'numeric', month: 'long' }))}${w.status === 'active' ? ` · ${esc(weekLabel(w.block, w.week).toLowerCase())}` : ''}</p></div></header>
-    ${weekStrip(w.block, w.status === 'active' ? w.week : S.weekOf(iso))}${STRIP_LEGEND}
+    ${weekStrip(w.block, w.week)}${STRIP_LEGEND}
     ${loadHint(iso)}
     <h2 class="section-title">${iso > S.today() ? 'Planificado' : 'Workouts'}</h2>
     ${dayList(iso)}
@@ -309,91 +322,143 @@ function renderPicker(iso) {
 
 function renderPlan(bid, week) {
   const pos = S.position();
-  const block = S.blockById(bid) || pos.block;
-  week = Math.min(Math.max(week || (block.id === pos.block.id && pos.status === 'active' ? pos.week : 1), 1), block.weeks);
+  const bl = S.blocks();
+  if (!bl.length) return (location.hash = '#/bloques');
+  const block = S.blockById(bid) || (pos.block.virtual ? bl[bl.length - 1] : pos.block);
   const t = btype(block);
+  const nowWeek = block.active && pos.status === 'active' && pos.block.id === block.id ? pos.week : null;
+  // En curso: hasta la semana que viene, para planificar. Terminado: las que duró.
+  const maxW = block.active ? (nowWeek || 1) + 1 : block.weeks;
+  week = Math.min(Math.max(week || nowWeek || 1, 1), maxW);
   const { from, to } = S.weekRange(block, week);
-  const chips = Array.from({ length: block.weeks }, (_, i) => {
+  const chips = Array.from({ length: maxW }, (_, i) => {
     const w = i + 1;
     const p = S.weekProgress(block, w);
-    return `<a href="#/plan/${block.id}/${w}" class="wchip${w === week ? ' on' : ''}${pos.status === 'active' && block.id === pos.block.id && w === pos.week ? ' now' : ''}">
+    return `<a href="#/plan/${block.id}/${w}" class="wchip${w === week ? ' on' : ''}${w === nowWeek ? ' now' : ''}">
       <b>S${w}</b><span>${isDeload(block, w) && !p.done ? 'Descarga' : `${p.done}/${p.total}`}</span></a>`;
   }).join('');
-  const bl = S.blocks();
   const prev = bl[block.idx - 1];
   const next = bl[block.idx + 1];
+  const last = block.idx === bl.length - 1;
+  const state = block.active ? (block.future ? 'Próximo bloque' : 'Bloque en curso') : 'Bloque terminado';
+  let actions = '';
+  if (block.active) actions = `<button class="btn" data-a="blk-end" data-id="${block.id}">Terminar bloque</button><a class="btn primary" href="#/bloques">Cambiar de bloque</a>`;
+  else if (last) actions = `<button class="btn" data-a="blk-resume" data-id="${block.id}">Reanudar</button><a class="btn primary" href="#/bloques">Elegir el próximo</a>`;
   view.innerHTML = `<div class="page">
-    <header class="masthead plain"><div><h1>Plan</h1><p>Temporada por bloques · tocá un tramo para verlo</p></div></header>
+    <header class="masthead plain"><div><h1>Plan</h1><p>Tus bloques · tocá un tramo para verlo</p></div></header>
     ${seasonBar(block.id)}
     <section class="block-card" style="--bc:${t.color}">
       <div class="bc-top">
         ${prev ? `<a class="bc-nav" href="#/plan/${prev.id}" aria-label="Bloque anterior">${BACK}</a>` : '<span class="bc-nav"></span>'}
-        <div><span class="bc-n">Bloque ${block.idx + 1} de ${bl.length}</span><h2>${esc(t.name)}</h2><span class="muted">${shortRange(block.start, block.end)} · ${block.weeks} ${block.weeks === 1 ? 'semana' : 'semanas'}</span></div>
+        <div><span class="bc-n">${state}</span><h2>${esc(t.name)}</h2><span class="muted">${esc(rangeOf(block))} · ${weeksTxt(block.weeks)}</span></div>
         ${next ? `<a class="bc-nav fwd" href="#/plan/${next.id}" aria-label="Bloque siguiente">${BACK}</a>` : '<span class="bc-nav"></span>'}
       </div>
       <p>${esc(t.desc)}</p>
       ${t.tips?.length ? `<ul>${t.tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${actions ? `<div class="bc-actions">${actions}</div>` : ''}
+      <label class="bc-start"><span>Empezó el</span><input type="date" data-bstart="${block.id}" value="${block.start}"></label>
+      ${last && !S.logsInBlock(block.id).some(S.isDone) ? `<button class="bc-del" data-a="blk-del" data-id="${block.id}">Borrar este bloque (lo empecé por error)</button>` : ''}
     </section>
+    ${nowWeek && nowWeek > longAfter(block.type) ? `<div class="tip-box info">Llevás ${weeksTxt(nowWeek)}; este bloque está pensado para ${esc(t.suggest.toLowerCase())} Desde la semana 8 se mantiene la estructura de la semana 7${t.deload ? ', con descarga cada 8 semanas' : ''}.</div>` : ''}
     <nav class="wchips">${chips}</nav>
-    <div class="week-head"><span class="wk">Semana ${week}</span><span class="muted">${shortRange(from, to)}</span>${isDeload(block, week) ? '<span class="tag deload">Descarga</span>' : ''}</div>
+    <div class="week-head"><span class="wk">Semana ${week}</span><span class="muted">${shortRange(from, to)}</span>${isDeload(block, week) ? '<span class="tag deload">Descarga</span>' : ''}${nowWeek && week > nowWeek ? '<span class="tag opt">Próxima</span>' : ''}</div>
     ${weekStrip(block, week)}${STRIP_LEGEND}
     ${targetsRow(block, week)}
     <p class="hint">${CAL} Tocá un día para agregar workouts: los que quieras, en el orden que quieras. Abajo ves los de este bloque con las cargas de esta semana.</p>
     <div class="cards">${t.sessions.map((sid) => templateCard(block, week, sid)).join('')}</div>
-    <a class="link-row" href="#/temporada">Editar temporada y bloques ${CHEV}</a>
+    <a class="link-row" href="#/bloques">Todos los bloques ${CHEV}</a>
     <a class="link-row" href="#/guia">Guía del plan y cambios aplicados ${CHEV}</a>
   </div>`;
   view.querySelector('.wchip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
-// ---------- Temporada ----------
+// ---------- Bloques ----------
 
-function renderSeason() {
-  const st = S.settings();
-  const bl = S.blocks();
+function renderBlocks() {
   const pos = S.position();
-  const rows = bl
+  const act = S.activeBlock();
+  const bl = S.blocks();
+  const types = BLOCK_ORDER.map((k) => {
+    const t = BLOCK_TYPES[k];
+    const now = act?.type === k;
+    return `<a class="type-card${now ? ' now' : ''}" href="#/bloque/${k}" style="--bc:${t.color}">
+      <div class="tc-top"><h3>${esc(t.name)}</h3>${now ? `<span class="tag now">En curso${pos.status === 'active' ? ` · semana ${pos.week}` : ''}</span>` : ''}</div>
+      <p>${esc(t.desc)}</p>
+      <div class="tc-meta"><span><b>Duración:</b> ${esc(t.suggest)}</span><span><b>Por semana:</b> ${esc(targetsText(t))}</span></div>
+      <span class="tc-cta">${now ? 'Ver sus workouts' : 'Ver workouts y empezar'}${CHEV}</span>
+    </a>`;
+  }).join('');
+  const mine = [...bl]
+    .reverse()
     .map((b) => {
-      const n = S.logsInBlock(b.id).length;
-      const opts = BLOCK_ORDER.map((k) => `<option value="${k}"${k === b.type ? ' selected' : ''}>${esc(BLOCK_TYPES[k].name)}</option>`).join('');
-      return `<div class="blk-row${pos.status === 'active' && pos.block.id === b.id ? ' now' : ''}" style="--bc:${btype(b).color}">
-        <div class="blk-main">
-          <select data-bt="${b.id}" aria-label="Tipo de bloque">${opts}</select>
-          <span class="muted small">${shortRange(b.start, b.end)}${n ? ` · ${n} registro${n > 1 ? 's' : ''}` : ''}${pos.status === 'active' && pos.block.id === b.id ? ' · ahora' : ''}</span>
-        </div>
-        <div class="blk-ctrl">
-          <div class="stepper"><button data-a="blk-w" data-id="${b.id}" data-d="-1" aria-label="Una semana menos">−</button><b>${b.weeks}<small>sem</small></b><button data-a="blk-w" data-id="${b.id}" data-d="1" aria-label="Una semana más">+</button></div>
-          <button class="icon-btn" data-a="blk-mv" data-id="${b.id}" data-d="-1" ${b.idx === 0 ? 'disabled' : ''} aria-label="Subir">↑</button>
-          <button class="icon-btn" data-a="blk-mv" data-id="${b.id}" data-d="1" ${b.idx === bl.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button>
-          <button class="icon-btn danger" data-a="blk-del" data-id="${b.id}" aria-label="Quitar bloque">✕</button>
-        </div>
-      </div>`;
+      const n = S.logsInBlock(b.id).filter(S.isDone).length;
+      return `<a class="hist-row blk-hist" href="#/plan/${b.id}" style="--bc:${btype(b).color}">
+        <div class="hr-top"><b>${esc(btype(b).name)}</b><span>${b.active ? 'en curso' : weeksTxt(b.weeks)}</span></div>
+        <span class="hr-title">${esc(rangeOf(b))}${b.active ? ` · semana ${b.weeks}` : ''}</span>
+        <span class="hr-meta">${n ? `${n} workout${n > 1 ? 's' : ''}` : 'Sin workouts todavía'}</span>
+      </a>`;
     })
     .join('');
-  const total = bl.reduce((a, b) => a + b.weeks, 0);
   view.innerHTML = `<div class="page">
     <nav class="navbar"><a class="back" href="#/plan">${BACK}Plan</a></nav>
-    <header class="masthead plain"><div><h1>Temporada</h1><p>Bloques seguidos desde el lunes de inicio · ${total} semanas</p></div></header>
-    ${seasonBar(pos.status === 'active' ? pos.block.id : null)}
-    <div class="group">
-      <label class="field-row"><span>Lunes de inicio<small>El primer bloque arranca ese lunes; cada bloque sigue al anterior</small></span><input type="date" data-s="startDate" value="${st.startDate}"></label>
-    </div>
-    <h2 class="section-title">Bloques</h2>
-    <div class="blk-list">${rows}</div>
-    <div class="blk-add">
-      <select data-a-add aria-label="Agregar bloque"><option value="">+ Agregar bloque al final…</option>${BLOCK_ORDER.map((k) => `<option value="${k}">${esc(BLOCK_TYPES[k].name)}</option>`).join('')}</select>
-    </div>
-    <h2 class="section-title">Año sugerido</h2>
-    <div class="guide"><div class="g-item"><p>${SEASON_TEMPLATE.map((b) => `${esc(BLOCK_TYPES[b.type].short)} ${b.weeks}`).join(' → ')} semanas. Empieza a mediados de diciembre, con la hipertrofia en la época de menos torneos.</p></div></div>
-    <div class="group">
-      <button class="field-row" data-a="blk-append"><span>Agregar el año sugerido al final<small>Después del último bloque; los que ya tenés quedan igual</small></span>${CHEV}</button>
-      <button class="field-row" data-a="blk-reset"><span>Reemplazar la temporada por el año sugerido<small>Desde el lunes que elijas; los registros se conservan</small></span>${CHEV}</button>
-    </div>
-    <p class="muted pad small">Cada registro queda en el bloque y la semana en que lo hiciste, aunque después cambies la temporada. Las cargas sugeridas se comparan solo con bloques del mismo tipo.</p>
+    <header class="masthead plain"><div><h1>Bloques</h1><p>Elegí qué bloque hacer y desde qué día. Dura hasta que lo termines.</p></div></header>
+    ${act && !act.future ? `<a class="block-head" href="#/plan/${act.id}" style="--bc:${btype(act).color}"><b>${esc(btype(act).name)}</b><span>en curso desde el ${esc(dayShort(act.start))}</span>${CHEV}</a>` : pos.status === 'gap' ? '<div class="tip-box info">No tenés un bloque en curso. Elegí el próximo.</div>' : ''}
+    <h2 class="section-title">Tipos de bloque</h2>
+    <div class="types">${types}</div>
+    ${mine ? `<h2 class="section-title">Tus bloques</h2>${seasonBar(act?.id)}<div class="hist">${mine}</div>` : ''}
+    <h2 class="section-title">Orden sugerido para el año</h2>
+    <div class="guide"><div class="g-item"><p>${SEASON_TEMPLATE.map((b) => `${esc(BLOCK_TYPES[b.type].short)} ${b.weeks}`).join(' → ')} semanas. Hipertrofia en la época de menos torneos y transición entre bloques. Es una guía: cada bloque dura lo que vos decidas.</p></div></div>
+  </div>`;
+}
+
+let startDraft = null; // fecha elegida para empezar un bloque (se conserva mientras mirás sus workouts)
+
+function startNote(type, iso) {
+  const p = S.startPreview(type, iso);
+  if (!p.ok) return { ok: false, text: p.why };
+  if (p.replaces) {
+    if (p.replaces.type === type) return { ok: false, text: `Ya empezaste ${BLOCK_TYPES[type].name.toLowerCase()} ese día.` };
+    return { ok: true, text: `Reemplaza a ${BLOCK_TYPES[p.replaces.type].name.toLowerCase()}, que empezaba ese mismo día. Lo que ya registraste pasa a este bloque.` };
+  }
+  const ends = p.ends ? `${BLOCK_TYPES[p.ends.type].name} termina el ${dayShort(p.ends.end)}. ` : '';
+  return { ok: true, text: `${ends}Dura hasta que lo termines o empieces otro.` };
+}
+
+function renderBlockType(type) {
+  const t = BLOCK_TYPES[type];
+  if (!t) return (location.hash = '#/bloques');
+  const act = S.activeBlock();
+  const iso = validIso(startDraft) ? startDraft : S.today();
+  const note = startNote(type, iso);
+  const vb = typeBlock(type);
+  const running = act?.type === type && !act.future;
+  view.innerHTML = `<div class="page">
+    <nav class="navbar"><a class="back" href="#/bloques">${BACK}Bloques</a></nav>
+    <section class="block-card" style="--bc:${t.color}">
+      <div class="bc-top"><span class="bc-nav"></span><div><span class="bc-n">${running ? `En curso · semana ${S.position().week}` : 'Tipo de bloque'}</span><h2>${esc(t.name)}</h2><span class="muted">${esc(t.suggest)}</span></div><span class="bc-nav"></span></div>
+      <p>${esc(t.desc)}</p>
+      ${t.tips?.length ? `<ul>${t.tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <div class="tc-meta"><span><b>Por semana:</b> ${esc(targetsText(t))}</span></div>
+    </section>
+    <section class="start-panel" style="--bc:${t.color}">
+      <h2>${running ? `Empezar otro bloque de ${esc(t.short.toLowerCase())}` : `Empezar ${esc(t.name.toLowerCase())}`}</h2>
+      <label class="date-row">
+        <span>${CAL}<b>Desde</b><small>${iso === S.today() ? 'hoy' : esc(dayShort(iso))}</small></span>
+        <input type="date" id="blk-date" value="${iso}">
+      </label>
+      <p class="start-note${note.ok ? '' : ' bad'}">${esc(note.text)}</p>
+      <button class="btn primary block" data-a="blk-start" data-type="${type}" ${note.ok ? '' : 'disabled'}>Empezar ${esc(t.short.toLowerCase())}${iso === S.today() ? ' hoy' : ''}</button>
+    </section>
+    <h2 class="section-title">Workouts del bloque</h2>
+    <p class="hint">${CAL} Cargas de la semana 1. Tocá uno para ver sus ejercicios.</p>
+    <div class="cards">${t.sessions.map((sid) => templateCard(vb, 1, sid)).join('')}</div>
   </div>`;
 }
 
 // ---------- Workout ----------
+
+// Se puede cambiar cualquier ejercicio salvo el tenis y el partido en sí.
+const canSwap = (it) => it.track !== 'session' || !!ALTS[it.id];
 
 function rxLine(it) {
   if (it.track === 'session') return [it.reps, it.load !== '—' ? it.load : ''].filter(Boolean).join(' · ');
@@ -442,7 +507,27 @@ function setRow(it, i, set) {
   </div>`;
 }
 
-function itemCard(it, ctx, log) {
+// Cambio de un ejercicio: el del registro o, en la vista previa, el recordado.
+function swapOf(itemId, log) {
+  if (log) return S.subOf(log, itemId);
+  const mem = S.rememberedSubs()[itemId];
+  return mem ? { ...mem, remembered: true } : null;
+}
+const reasonLabel = (k) => REASONS.find((r) => r.key === k)?.label || '';
+
+function skippedCard(it, sw) {
+  return `<article class="ex skipped" data-item="${it.id}">
+    <header><h3>${esc(it.name)}</h3><div class="tags"><span class="tag opt">Salteado</span></div></header>
+    <p class="sub-line">${sw.reason ? `Motivo: ${esc(reasonLabel(sw.reason).toLowerCase())}` : 'Salteado en este workout'}</p>
+    <div class="ex-foot"><button class="ghost-btn" data-a="sub-undo" data-item="${it.id}">Deshacer</button><button class="ghost-btn" data-a="exswap" data-item="${it.id}">${SWAP}Cambiar por otro</button></div>
+  </article>`;
+}
+
+function itemCard(orig, ctx, log) {
+  const sw = swapOf(orig.id, log);
+  if (sw?.skip) return skippedCard(orig, sw);
+  // Con un cambio: mismo esquema de series y reps, sin la carga del ejercicio original.
+  const it = sw ? { ...orig, name: sw.name, kg: null, main: false, load: /kg/.test(String(orig.load)) ? '' : orig.load, cue: `${sw.note ? `${sw.note}. ` : ''}Mismas series, repeticiones y descansos; elegí una carga para llegar al RPE indicado.` } : orig;
   const e = log?.entries[it.id];
   let body = '';
   if (it.track === 'session') {
@@ -497,7 +582,8 @@ function itemCard(it, ctx, log) {
   const foot = restBtn || addBtn ? `<div class="ex-foot">${restBtn}${addBtn}</div>` : '';
 
   return `<article class="ex${complete ? ' complete' : ''}${it.optional ? ' optional' : ''}" data-item="${it.id}">
-    <header><h3>${esc(it.name)}</h3><div class="tags">${tags(it, ctx)}</div>${INFO[it.id] ? `<button class="info-btn" data-a="info" data-item="${it.id}" aria-label="Info de ${esc(it.name)}">${INFO_I}</button>` : ''}</header>
+    <header><h3>${esc(it.name)}</h3><div class="tags">${sw ? '<span class="tag cambio">Cambio</span>' : ''}${tags(it, ctx)}</div>${canSwap(orig) ? `<button class="info-btn" data-a="exswap" data-item="${it.id}" aria-label="Cambiar ${esc(it.name)}">${SWAP}</button>` : ''}${INFO[it.id] ? `<button class="info-btn" data-a="info" data-item="${it.id}" aria-label="Info de ${esc(orig.name)}">${INFO_I}</button>` : ''}</header>
+    ${sw ? `<p class="sub-line">${SWAP}En lugar de ${esc(orig.name)}${sw.reason ? ` · ${esc(reasonLabel(sw.reason).toLowerCase())}` : ''}${sw.remembered ? ' · recordado' : ''}</p>` : ''}
     <p class="rx">${esc(rxLine(it))}</p>
     ${it.cue ? `<p class="cue">${esc(it.cue)}</p>` : ''}
     ${sug}
@@ -559,11 +645,12 @@ function dateBlock(log) {
 function renderSession(target) {
   const log = target.id ? S.getLog(target.id) : null;
   if (target.id && !log) return (location.hash = '#/hoy');
-  const block = log ? S.blockOfLog(log) : S.blockById(target.bid);
-  if (!block) return (location.hash = '#/hoy');
+  const isType = !log && String(target.bid).startsWith('t:');
+  const block = log ? S.blockOfLog(log) : isType ? typeBlock(String(target.bid).slice(2)) : S.blockById(target.bid);
+  if (!block || !BLOCK_TYPES[block.type]) return (location.hash = '#/hoy');
   cur = log ? { id: log.id, block, week: log.week, sid: log.sid, date: log.date } : { id: null, block, week: target.week, sid: target.sid, date: target.date };
   const { week, sid } = cur;
-  if (!SESSIONS[sid] || !(week >= 1 && week <= block.weeks)) return (location.hash = '#/hoy');
+  if (!SESSIONS[sid] || !(week >= 1) || (block.end && !log && week > block.weeks)) return (location.hash = '#/hoy');
   clearInterval(clockId);
   const s = sessionFor(sid, week, block);
   const running = !!log && S.isRunning(log);
@@ -587,6 +674,7 @@ function renderSession(target) {
       <button class="mini-btn" data-a="sw" aria-label="Abrir cronómetro">${CLOCK}</button>
     </div>`;
   else if (log) status = `<div class="row2 start"><button class="btn primary" data-a="start">${PLAY} Empezar</button><button class="btn danger" data-a="dellog">Quitar</button></div>`;
+  else if (block.preview) status = `<div class="tip-box info">Vista previa de ${esc(btype(block).name.toLowerCase())}. Para registrar este workout, primero <a href="#/bloque/${block.type}"><u>empezá el bloque</u></a>.</div>`;
   else status = `<div class="row2 start"><button class="btn primary" data-a="start">${PLAY} Empezar</button><button class="btn" data-a="plan">${CAL} Planificar</button></div>`;
 
   // Un registro de tenis puede pasar de entrenamiento a partido y al revés.
@@ -595,7 +683,7 @@ function renderSession(target) {
       ? `<div class="seg three">${['tecnico', 'tenis', 'partido'].map((k) => `<button class="${k === sid ? 'on' : ''}" data-a="swap" data-sid="${k}">${{ tecnico: 'Técnico', tenis: 'Entrenamiento', partido: 'Partido' }[k]}</button>`).join('')}</div>`
       : '';
 
-  const back = log ? (log.date === S.today() ? ['#/hoy', 'Hoy'] : [`#/d/${log.date}`, cap(dayShort(log.date))]) : [`#/plan/${block.id}/${week}`, `Semana ${week}`];
+  const back = log ? (log.date === S.today() ? ['#/hoy', 'Hoy'] : [`#/d/${log.date}`, cap(dayShort(log.date))]) : block.preview ? [`#/bloque/${block.type}`, btype(block).short] : [`#/plan/${block.id}/${week}`, `Semana ${week}`];
   view.innerHTML = `<div class="page session-page">
     <nav class="navbar"><a class="back" href="${back[0]}">${BACK}${esc(back[1])}</a></nav>
     <header class="hero kind-${s.kind}">
@@ -604,7 +692,7 @@ function renderSession(target) {
       ${log ? `<div class="progress"><i style="transform:scaleX(${S.completion(log).pct})"></i></div>` : ''}
     </header>
     ${seg}
-    ${dateBlock(log)}
+    ${block.preview ? '' : dateBlock(log)}
     ${status}
     ${s.note ? `<div class="tip-box">${esc(s.note)}</div>` : ''}
     ${blocks.map((b) => `<h2 class="section-title">${esc(b.name)}</h2>${b.items.map((it) => itemCard(it, ctx, log)).join('')}`).join('')}
@@ -665,7 +753,7 @@ function markSet(logId, it, i, done) {
     const set = S.getLog(logId)?.entries[it.id]?.sets?.[i] || {};
     const empty = (v) => v == null || v === '';
     if (it.track === 'load') {
-      if (empty(set.kg) && it.kg != null) S.setField(logId, it.id, i, 'kg', it.kg);
+      if (empty(set.kg) && it.kg != null && !S.subOf(S.getLog(logId), it.id)) S.setField(logId, it.id, i, 'kg', it.kg);
       if (empty(set.reps) && it.repsN) S.setField(logId, it.id, i, 'reps', it.repsN);
     } else if (it.track === 'reps') {
       const n = Number(String(it.reps).match(/\d+/)?.[0]);
@@ -698,6 +786,78 @@ function openInfo(itemId) {
   else sheet.setAttribute('open', '');
   sheet.scrollTop = 0;
 }
+let swapState = null; // { itemId, reason }
+
+function openSwap(itemId) {
+  const it = itemNow(itemId);
+  if (!it) return;
+  const log = cur.id ? S.getLog(cur.id) : null;
+  const sw = swapOf(itemId, log);
+  const alts = ALTS[itemId] || [];
+  const mem = S.rememberedSubs()[itemId];
+  swapState = { itemId, reason: sw?.reason && sw.reason !== 'equipo' ? sw.reason : null };
+  sheet.innerHTML = `<div class="sheet-inner swap">
+    <header><h2>Cambiar ejercicio</h2><button class="sheet-x" data-x aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <p class="rx">${esc(it.name)} · ${esc(rxLine(it))}</p>
+    ${sw && !sw.skip ? `<p class="sub-line">${SWAP}Ahora: ${esc(sw.name)}</p>` : ''}
+    <section><h3>¿Por qué?</h3><div class="chips sw-reasons">${REASONS.map((r) => `<button class="chip${swapState.reason === r.key ? ' on' : ''}" data-sw="reason" data-v="${r.key}">${esc(r.label)}</button>`).join('')}</div>
+      <div class="tip-box warn" id="sw-pain"${swapState.reason === 'dolor' ? '' : ' hidden'}>Con dolor articular, elegí algo que no lo reproduzca o salteá el ejercicio. Anotalo en el cierre de la sesión; si se repite, consultalo.</div>
+      <div class="tip-box info" id="sw-fatiga"${swapState.reason === 'fatiga' ? '' : ' hidden'}>Con fatiga, una opción más liviana o una serie menos suele alcanzar. Si es general, cerrá antes la sesión.</div>
+    </section>
+    ${alts.length ? `<section><h3>Alternativas</h3><div class="sw-alts">${alts.map((a, i) => `<button class="sw-alt${sw?.name === a.name ? ' on' : ''}" data-sw="alt" data-i="${i}"><b>${esc(a.name)}</b><span>${esc(a.note)}</span></button>`).join('')}</div></section>` : ''}
+    <section><h3>Otro ejercicio</h3><div class="sw-custom"><input id="sw-custom" type="text" placeholder="Nombre del ejercicio" autocomplete="off" value="${sw?.custom ? esc(sw.name) : ''}"><button class="btn" data-sw="custom">Usar</button></div></section>
+    <label class="switch-row sw-remember"><span>Recordar para las próximas veces<small>Para un cambio de equipo que va a seguir: se aplica solo en los workouts nuevos</small></span><input type="checkbox" id="sw-remember"${mem ? ' checked' : ''}><i></i></label>
+    <div class="sw-actions">
+      ${sw && !sw.skip ? `<button class="btn" data-sw="undo">Volver a ${esc(it.name)}</button>` : ''}
+      ${mem ? `<button class="btn ghost" data-sw="forget">Dejar de recordar ${esc(mem.name)}</button>` : ''}
+      <button class="btn danger ghost" data-sw="skip">Saltear este ejercicio hoy</button>
+    </div>
+  </div>`;
+  if (sheet.showModal) sheet.showModal();
+  else sheet.setAttribute('open', '');
+  sheet.scrollTop = 0;
+}
+
+function applySwap(sub) {
+  const { itemId } = swapState;
+  const logId = ensureLog();
+  const remember = sheet.querySelector('#sw-remember')?.checked;
+  if (sub && !sub.skip) {
+    if (remember) S.rememberSub(itemId, sub);
+    else if (S.rememberedSubs()[itemId]?.name === sub.name) S.rememberSub(itemId, null);
+  }
+  S.setSub(logId, itemId, sub);
+  closeSheet();
+  refreshCard(itemId);
+}
+
+sheet.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sw]');
+  if (!b || !swapState) return;
+  const a = b.dataset.sw;
+  const it = itemNow(swapState.itemId);
+  if (a === 'reason') {
+    swapState.reason = swapState.reason === b.dataset.v ? null : b.dataset.v;
+    sheet.querySelectorAll('.sw-reasons .chip').forEach((c) => c.classList.toggle('on', c.dataset.v === swapState.reason));
+    sheet.querySelector('#sw-pain').hidden = swapState.reason !== 'dolor';
+    sheet.querySelector('#sw-fatiga').hidden = swapState.reason !== 'fatiga';
+  } else if (a === 'alt') {
+    const alt = (ALTS[swapState.itemId] || [])[Number(b.dataset.i)];
+    if (alt) applySwap({ name: alt.name, note: alt.note, reason: swapState.reason });
+  } else if (a === 'custom') {
+    const name = sheet.querySelector('#sw-custom').value.trim();
+    if (!name) return sheet.querySelector('#sw-custom').focus();
+    applySwap({ name, note: '', reason: swapState.reason, custom: true });
+  } else if (a === 'skip') {
+    applySwap({ name: it.name, skip: true, reason: swapState.reason });
+  } else if (a === 'undo') {
+    applySwap(null);
+  } else if (a === 'forget') {
+    S.rememberSub(swapState.itemId, null);
+    openSwap(swapState.itemId);
+  }
+});
+
 function closeSheet() {
   if (sheet?.open) sheet.close ? sheet.close() : sheet.removeAttribute('open');
 }
@@ -710,7 +870,7 @@ sheet.addEventListener('click', (e) => {
 function weeklyBest(block, itemId, field, onlyDone = false) {
   const best = Array(block.weeks).fill(null);
   for (const l of S.logsInBlock(block.id)) {
-    if (l.week < 1 || l.week > block.weeks) continue;
+    if (l.week < 1 || l.week > block.weeks || l.subs?.[itemId]) continue;
     for (const x of l.entries[itemId]?.sets || []) {
       const v = parseNum(x[field]);
       if ((!onlyDone || x.done) && v != null) best[l.week - 1] = Math.max(best[l.week - 1] ?? 0, v);
@@ -724,7 +884,12 @@ function renderProgress(bid) {
   // Bloques de la temporada más los borrados que tienen registros.
   const groups = [...S.blocks()];
   for (const l of S.allLogs()) if (!groups.some((g) => g.id === l.bid)) groups.push(S.blockOfLog(l));
-  const block = groups.find((g) => g.id === bid) || pos.block;
+  if (!groups.length) {
+    view.innerHTML = `<div class="page"><header class="masthead plain"><div><h1>Progreso</h1><p>Lo que registraste contra la meta de cada bloque</p></div></header>
+      <p class="muted pad">Todavía no empezaste ningún bloque.</p><a class="btn primary block" href="#/bloques">Ver bloques</a></div>`;
+    return;
+  }
+  const block = groups.find((g) => g.id === bid) || (pos.block.virtual ? groups[0] : pos.block);
   const curWeek = pos.status === 'active' && pos.block.id === block.id ? pos.week : null;
   const blogs = S.logsInBlock(block.id).filter(S.isDone);
   const logs = S.allLogs().filter(S.isDone);
@@ -749,7 +914,7 @@ function renderProgress(bid) {
 
   const chips = groups
     .filter((g) => !g.archived || S.logsInBlock(g.id).length)
-    .map((g, i) => `<a href="#/progreso/${g.id}" class="bchip${g.id === block.id ? ' on' : ''}" style="--bc:${btype(g).color}"><b>${esc(btype(g).short)}</b><span>${g.archived ? 'archivado' : esc(fmtIso(g.start, { day: 'numeric', month: 'short' }))}</span></a>`)
+    .map((g) => `<a href="#/progreso/${g.id}" class="bchip${g.id === block.id ? ' on' : ''}" style="--bc:${btype(g).color}"><b>${esc(btype(g).short)}</b><span>${g.archived ? 'archivado' : g.active ? 'en curso' : esc(fmtShort(g.start))}</span></a>`)
     .join('');
 
   const tiles = `<div class="tiles">
@@ -787,7 +952,7 @@ function renderProgress(bid) {
   view.innerHTML = `<div class="page">
     <header class="masthead plain"><div><h1>Progreso</h1><p>Lo que registraste contra la meta de cada bloque</p></div></header>
     <nav class="wchips bchips">${chips}</nav>
-    <div class="week-head"><span class="wk">${esc(btype(block).name)}</span><span class="muted">${block.archived ? 'bloque quitado de la temporada' : shortRange(block.start, block.end)}</span></div>
+    <div class="week-head"><span class="wk">${esc(btype(block).name)}</span><span class="muted">${block.archived ? 'bloque borrado' : esc(rangeOf(block))}</span></div>
     ${tiles}
     <h2 class="section-title">Ejercicios principales</h2>
     <div class="charts">${lifts || '<p class="muted pad">Este bloque no tiene ejercicios con carga progresiva.</p>'}</div>
@@ -828,15 +993,26 @@ function toggle(key, label, hint = '') {
     <input type="checkbox" data-s="${key}"${on ? ' checked' : ''}><i></i></label>`;
 }
 
+// Cambios de ejercicio que se aplican solos en los workouts nuevos.
+function rememberedRows() {
+  const mem = Object.entries(S.rememberedSubs());
+  if (!mem.length) return '';
+  const rows = mem
+    .map(([id, sw]) => `<div class="field-row"><span>${esc(sw.name)}<small>en lugar de ${esc(findItem(id)?.name || id)}</small></span><button class="icon-btn danger" data-a="forget" data-item="${id}" aria-label="Dejar de recordar">✕</button></div>`)
+    .join('');
+  return `<h2 class="section-title">Cambios recordados</h2><div class="group">${rows}</div>`;
+}
+
 function renderMore() {
   const st = S.settings();
   view.innerHTML = `<div class="page">
     <header class="masthead plain"><div><h1>Ajustes</h1><p>Temporada, sonido y backup</p></div></header>
     <h2 class="section-title">Plan</h2>
     <div class="group">
-      <a class="field-row" href="#/temporada"><span>Temporada y bloques<small>Empieza el ${esc(fmtIso(st.startDate, { day: 'numeric', month: 'long', year: 'numeric' }))} · ${S.blocks().length} bloques</small></span>${CHEV}</a>
+      <a class="field-row" href="#/bloques"><span>Bloques<small>${S.activeBlock() ? `En curso: ${esc(btype(S.activeBlock()).name)} desde el ${esc(dayShort(S.activeBlock().start))}` : 'Ninguno en curso'}</small></span>${CHEV}</a>
       <a class="field-row" href="#/guia"><span>Guía del plan y cambios</span>${CHEV}</a>
     </div>
+    ${rememberedRows()}
     <h2 class="section-title">Timer</h2>
     <div class="group">
       ${toggle('autoRest', 'Descanso automático', 'Al marcar una serie arranca el descanso del ejercicio')}
@@ -921,28 +1097,48 @@ view.addEventListener('click', (e) => {
     return;
   }
   if (a === 'info') return openInfo(id);
+  if (a === 'forget') {
+    S.rememberSub(id, null);
+    return route();
+  }
 
-  if (a.startsWith('blk-')) {
-    const bid = b.dataset.id;
-    const d = Number(b.dataset.d);
-    if (a === 'blk-w') S.updateBlock(bid, { weeks: (S.blockById(bid)?.weeks || 1) + d });
-    else if (a === 'blk-mv') S.moveBlock(bid, d);
-    else if (a === 'blk-del') {
-      const n = S.logsInBlock(bid).length;
-      if (S.blocks().length === 1) return alert('La temporada necesita al menos un bloque.');
-      if (!confirm(n ? `Este bloque tiene ${n} registro${n > 1 ? 's' : ''}. Se conservan en Progreso como bloque archivado. ¿Quitarlo?` : '¿Quitar este bloque?')) return;
-      S.removeBlock(bid);
-    } else if (a === 'blk-append') {
-      if (!confirm(`¿Agregar ${SEASON_TEMPLATE.length} bloques (52 semanas) al final de la temporada?`)) return;
-      S.appendTemplate();
-    } else if (a === 'blk-reset') {
-      const def = S.isoDate(S.mondayOf(S.parseDate(S.today())));
-      const ans = prompt('Lunes de inicio del año sugerido (AAAA-MM-DD). Los registros que ya tenés se conservan.', def);
-      if (!ans || !validIso(ans.trim())) return;
-      S.resetSeason(S.isoDate(S.mondayOf(S.parseDate(ans.trim()))));
-    }
-    renderSeason();
+  if (a === 'blk-start') {
+    const type = b.dataset.type;
+    const iso = document.getElementById('blk-date')?.value || S.today();
+    const p = S.startPreview(type, iso);
+    if (!p.ok) return alert(p.why);
+    const name = BLOCK_TYPES[type].name;
+    const msg = p.replaces
+      ? `¿Cambiar ${BLOCK_TYPES[p.replaces.type].name} por ${name} desde el ${dayShort(iso)}?`
+      : `¿Empezar ${name} el ${dayShort(iso)}?${p.ends ? `\n${BLOCK_TYPES[p.ends.type].name} termina el ${dayShort(p.ends.end)}.` : ''}`;
+    if (!confirm(msg)) return;
+    const nid = S.startBlock(type, iso);
+    startDraft = null;
+    location.hash = `#/plan/${nid}`;
     return;
+  }
+  if (a === 'blk-end') {
+    const bk = S.blockById(b.dataset.id);
+    if (!bk || !confirm(`¿Terminar ${btype(bk).name} hoy?\nHasta que empieces otro bloque no vas a tener uno en curso. Si te equivocás, lo podés reanudar.`)) return;
+    try {
+      S.endBlock(bk.id, S.today() < bk.start ? bk.start : S.today());
+    } catch (err) {
+      return alert(err.message);
+    }
+    return route();
+  }
+  if (a === 'blk-resume') {
+    S.resumeBlock(b.dataset.id);
+    return route();
+  }
+  if (a === 'blk-del') {
+    const bk = S.blockById(b.dataset.id);
+    const n = S.logsInBlock(bk.id).filter(S.isDone).length;
+    const msg = `¿Borrar este bloque de ${btype(bk).name}?\n${n ? `Sus ${n} workout${n > 1 ? 's' : ''} pasan al bloque anterior (si hay uno), o quedan en Progreso como bloque borrado. ` : ''}Si el bloque anterior terminaba justo antes, vuelve a quedar en curso.`;
+    if (!confirm(msg)) return;
+    S.deleteBlock(bk.id);
+    location.hash = '#/plan';
+    return route();
   }
 
   if (!cur) return;
@@ -970,7 +1166,8 @@ view.addEventListener('click', (e) => {
       startTimer({ title: it.name, phases: restPhases(it.rest, `${it.name} · serie ${i + 1}/${total} hecha`), ctx: { kind: 'rest', logId, itemId: id } });
     }
   } else if (a === 'play') {
-    const it = itemNow(id);
+    const sw = cur.id ? S.subOf(S.getLog(cur.id), id) : null;
+    const it = sw ? { ...itemNow(id), name: sw.name } : itemNow(id);
     const logId = ensureLog({ start: true });
     voice.unlock();
     startTimer({
@@ -983,6 +1180,11 @@ view.addEventListener('click', (e) => {
     const logId = ensureLog({ start: true });
     voice.unlock();
     startTimer({ title: it.name, phases: intervalPhases({ rounds: it.rounds, work: it.work, recover: it.recover }), ctx: { kind: 'interval', logId, itemId: id, rounds: 0 } });
+  } else if (a === 'exswap') {
+    openSwap(id);
+  } else if (a === 'sub-undo') {
+    S.setSub(ensureLog(), id, null);
+    refreshCard(id);
   } else if (a === 'rest') {
     const it = itemNow(id);
     startTimer({ title: it.name, phases: restPhases(it.rest, it.name), ctx: cur.id ? { kind: 'rest', logId: cur.id, itemId: id } : null });
@@ -1068,13 +1270,22 @@ view.addEventListener('input', (e) => {
 
 view.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.dataset.bt) {
-    S.updateBlock(el.dataset.bt, { type: el.value });
-    return renderSeason();
+  if (el.dataset.bstart) {
+    if (!el.value) return;
+    try {
+      S.setBlockStart(el.dataset.bstart, el.value);
+    } catch (err) {
+      alert(err.message);
+    }
+    return route();
   }
-  if (el.hasAttribute('data-a-add')) {
-    if (el.value) S.addBlock(el.value);
-    return renderSeason();
+  if (el.id === 'blk-date') {
+    if (!el.value) return;
+    startDraft = el.value;
+    const y = window.scrollY;
+    route();
+    window.scrollTo(0, y);
+    return;
   }
   if (cur && el.hasAttribute('data-a-date')) {
     if (!el.value) return;
@@ -1090,7 +1301,6 @@ view.addEventListener('change', (e) => {
       const mon = S.isoDate(S.mondayOf(S.parseDate(el.value)));
       el.value = mon;
       S.updateSettings({ startDate: mon });
-      if (location.hash.startsWith('#/temporada')) renderSeason();
     } else S.updateSettings({ [key]: el.checked });
   }
   if (el.id === 'import-file' && el.files?.[0]) {

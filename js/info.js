@@ -126,17 +126,6 @@ export const INFO = {
     ],
     avoid: 'Que la lumbar se despegue del piso o que el cuerpo gire hacia la polea.',
   },
-  gemelo: {
-    why: 'El gemelo amortigua y empuja en cada salto y arranque. En tenis es de los músculos que más se desgarran.',
-    goal: 'Fuerza de pantorrilla a una pierna, con recorrido completo.',
-    how: [
-      'De pie sobre el borde de un escalón, en una pierna, sosteniéndote de algo para no perder el equilibrio.',
-      'Subí lo más alto que puedas y hacé una pausa de 1 s.',
-      'Bajá lento, hasta que el talón quede por debajo del escalón.',
-    ],
-    avoid: 'Rebotar abajo o hacer medio recorrido.',
-    alt: 'Si hay molestia en el tendón, arrancá en el piso, sin bajar el talón.',
-  },
   copenhagen: {
     why: 'Los aductores frenan cada desplazamiento lateral y cada apoyo abierto. Este ejercicio reduce las lesiones de ingle.',
     goal: 'Fuerza de aductores y estabilidad lateral de la cadera.',
@@ -148,16 +137,81 @@ export const INFO = {
     avoid: 'Dejar caer la cadera. Si duele la ingle, cortá.',
     alt: 'Más fácil: apoyá la rodilla de arriba en el banco en lugar del pie.',
   },
-  soleo: {
-    why: 'Con la rodilla flexionada trabaja el sóleo, que carga con la mayor parte del trabajo del tendón de Aquiles al correr y arrancar.',
-    goal: 'Un tendón de Aquiles que aguante el volumen de cancha.',
-    how: [
-      'Sentado, con los pies apoyados y las rodillas a 90°; mancuerna sobre las rodillas o en la máquina.',
-      'Subí los talones, hacé una pausa de 1 s arriba y bajá en 2–3 s.',
-    ],
-    avoid: 'Apurar la bajada. Si hay dolor en el tendón al día siguiente, bajá la carga.',
-  },
 
+  sentadilla: {
+    why: 'Es el ejercicio que más cuádriceps y glúteo mueve a la vez, con carga alta. En hipertrofia va con más repeticiones que en fuerza: 8–10.',
+    goal: 'Volumen de cuádriceps y glúteos con un ejercicio que se puede progresar semana a semana.',
+    how: [
+      'Antes, 2–3 series subiendo el peso (8 con barra, 5 al 60%, 3 al 80%).',
+      'Barra sobre los trapecios, pies al ancho de los hombros, abdomen firme.',
+      'Bajá en 2–3 s dejando que las rodillas vayan hacia adelante, hasta la profundidad que tu rodilla tolere bien.',
+      'Subí empujando con todo el pie, sin que el pecho se caiga.',
+    ],
+    avoid: 'Rebotar abajo, que las rodillas se cierren o redondear la espalda. Nunca más de RPE 8,5: la próxima serie y el tenis importan más.',
+    alt: 'Sentadilla frontal o goblet, si la espalda o el hombro no toleran la barra atrás.',
+  },
+  rdl: {
+    why: 'Trabaja los isquios y glúteos desde la cadera, con el músculo estirado, que es donde más crece. Es el ejercicio de cadera del día A.',
+    goal: 'Volumen de isquios y glúteos, y una cadera fuerte para frenar y cambiar de dirección.',
+    how: [
+      'De pie con la barra en las manos, rodillas apenas flexionadas.',
+      'Llevá la cadera atrás con la barra pegada a las piernas y la espalda larga.',
+      'Bajá hasta sentir el estiramiento del isquio (suele ser por debajo de la rodilla) y volvé apretando glúteos.',
+    ],
+    avoid: 'Redondear la espalda o convertirlo en sentadilla. RPE 7 a 8,5, nunca más: la espalda manda.',
+    alt: 'Peso muerto rumano con mancuernas, o a una pierna si querés menos carga en la espalda.',
+  },
+  stepup: {
+    why: 'Fuerza de una pierna con un recorrido largo y poco castigo para la rodilla. Es el patrón de subir y empujar que se repite en la cancha.',
+    goal: 'Volumen de cuádriceps y glúteo a una pierna, y estabilidad de rodilla.',
+    how: [
+      'Banco a la altura de la rodilla, una mancuerna en cada mano.',
+      'Apoyá todo el pie arriba y subí empujando con esa pierna, sin impulsarte con la de abajo.',
+      'Bajá en 2 s, controlando. Todas las reps de un lado y después del otro.',
+    ],
+    avoid: 'Rebotar con la pierna de abajo o que la rodilla de arriba se meta hacia adentro.',
+    alt: 'Banco más bajo si molesta la rodilla, o zancada hacia atrás.',
+  },
+  hipthrust: {
+    why: 'Es el ejercicio que más carga los glúteos en la posición de cadera extendida, la que usás al empujar el piso en cada aceleración.',
+    goal: 'Volumen y fuerza de glúteos con poca carga en la espalda.',
+    how: [
+      'Espalda alta apoyada en el banco, barra sobre la cadera (con almohadilla) y pies al ancho de la cadera.',
+      'Mentón al pecho, empujá con los talones hasta que el tronco quede paralelo al piso.',
+      'Pausa de 1 s arriba apretando glúteos y bajá controlando.',
+    ],
+    avoid: 'Arquear la zona lumbar arriba en lugar de extender la cadera.',
+    alt: 'Puente de glúteos en el piso, o a una pierna con mancuerna.',
+  },
+  goblet_talon: {
+    why: 'Con los talones elevados la rodilla avanza más y el cuádriceps trabaja estirado en el fondo, que es donde más crece. La mancuerna adelante mantiene el tronco derecho sin cargar la espalda, así que se puede llegar más cerca del fallo que con barra.',
+    goal: 'Volumen extra de cuádriceps, amable con la espalda y la rodilla.',
+    how: [
+      'Talones sobre un disco de 5–10 kg o una cuña, pies al ancho de la cadera.',
+      'Mancuerna vertical pegada al pecho, codos adentro.',
+      'Bajá en 3 s, con las rodillas hacia adelante, hasta que los muslos pasen la horizontal.',
+      'Subí sin rebotar, empujando con todo el pie.',
+    ],
+    avoid: 'Que los talones se despeguen o las rodillas se cierren. Si molesta la rodilla, bajá menos o usá menos peso.',
+    alt: 'Sentadilla frontal con talones elevados, o hack squat si tu gimnasio tiene máquina.',
+  },
+  curl_fem: {
+    why: 'El peso muerto rumano trabaja los isquios desde la cadera; el curl, desde la rodilla. Para que crezcan hacen falta los dos, y así los isquios se entrenan dos veces por semana. Sentado en máquina el músculo trabaja más estirado y crece más que acostado.',
+    goal: 'Volumen de isquios y fuerza de flexión de rodilla, que protege de desgarros al correr y frenar.',
+    how: [
+      'En máquina sentado: rodillas alineadas con el eje, cadera bien atrás. Llevá los talones abajo y atrás, y volvé en 3 s.',
+      'Con fitball o deslizadores: boca arriba, cadera levantada, traé los talones hacia los glúteos sin bajar la cadera y volvé lento.',
+      'Acostado en el banco con mancuerna: la mancuerna entre los pies y las puntas estiradas, para que no ayuden los gemelos.',
+    ],
+    avoid: 'Levantar la cadera en la máquina o tirar con impulso. Cortá ante un calambre o un tirón en el isquio.',
+    alt: 'Nordic asistido con banda o glute-ham raise, si tenés dónde trabar los pies.',
+  },
+  goblet: {
+    why: 'Sentadilla liviana con la carga adelante: mantiene el patrón y la movilidad sin cansar, ideal para la semana de transición.',
+    goal: 'Moverse bien y llegar fresco al bloque siguiente.',
+    how: ['Mancuerna pegada al pecho, pies al ancho de los hombros.', 'Bajá en 2–3 s hasta donde la técnica sea perfecta y subí sin apurarte.'],
+    avoid: 'Que se convierta en un esfuerzo: en transición nada va cerca del fallo.',
+  },
   // ---------- Tren superior + core ----------
   medball: {
     why: 'El golpe es una rotación explosiva que nace en la cadera. Este es el ejercicio más parecido a una derecha o un revés que podés hacer en el gimnasio.',
@@ -271,6 +325,12 @@ export const INFO = {
       'En las notas, si querés, qué trabajaste y cómo te sentiste.',
     ],
     avoid: 'Si el RPE fue 9 o 10, al día siguiente elegí algo suave.',
+  },
+  tecnico: {
+    why: 'En los bloques de más gimnasio, uno de los tenis pasa a ser técnico: mantiene el golpe sin sumar la carga de puntos y desplazamientos al límite.',
+    goal: 'Mejorar la técnica sin cargar las piernas el día después de un entrenamiento pesado.',
+    how: ['60–90 min de clase o drills técnicos, con intensidad baja a moderada.', 'Anotá los minutos, el RPE y, en las notas, qué trabajaste.'],
+    avoid: 'Que termine siendo un partido: si sube mucho la intensidad, ya no es el tenis liviano del bloque.',
   },
   act_partido: {
     why: 'La mayoría de los partidos empiezan con el cuerpo frío. Unos minutos de activación mejoran los primeros games y bajan el riesgo de lesión.',

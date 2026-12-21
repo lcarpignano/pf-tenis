@@ -1,17 +1,20 @@
-# PF Tenis · Temporada por bloques
+# PF Tenis · Entrenamiento por bloques
 
 Web app instalable (PWA) para seguir un plan de preparación física para tenis: registro de sesiones, progreso y timer por serie.
 Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para usarse en el iPhone durante el entrenamiento.
 
 ## Qué hace
 
-- **Temporada por bloques**: hipertrofia inferior, fuerza y potencia (el plan de 8 semanas), mantenimiento en torneos y transición. Cada bloque tiene sus workouts y metas semanales. Se editan en **Plan → Editar temporada**: orden, semanas, tipo, y un año sugerido de 52 semanas que empieza a mediados de diciembre. Cada registro queda en su bloque y semana; las sugerencias de carga comparan solo con bloques del mismo tipo.
+- **Bloques a tu ritmo**: hipertrofia inferior, fuerza y potencia (el plan de 8 semanas), mantenimiento en torneos y transición. En **Plan → Bloques** ves cada tipo con su descripción, su duración sugerida, sus metas por semana y sus workouts. Lo empezás el día que elijas y dura hasta que lo termines o empieces otro (el anterior se cierra solo el día antes). También se puede reanudar un bloque, corregir su fecha de inicio o borrarlo si lo empezaste por error. Cada registro queda en el bloque y la semana de su fecha; las sugerencias de carga comparan solo con bloques del mismo tipo.
+- **Hipertrofia inferior**: dos días de piernas, con un ejercicio de cadera y uno de rodilla para los isquios en cada uno (rumano + Nordic, hip thrust + curl femoral), goblet con talones elevados para el cuádriceps y el esfuerzo en olas de RPE 7 a 9. Sin trabajo directo de gemelos ni sóleo: ya se cargan en la pliometría y el tenis.
+- **Semanas sin límite**: se cuentan desde el día en que empezó el bloque. En hipertrofia y fuerza la semana 8 es de descarga; si seguís, se mantiene la estructura de la semana 7 y la descarga vuelve cada 8 semanas.
 
 - **Plan de 8 semanas** con series, repeticiones, carga objetivo, descanso e indicaciones por ejercicio. La semana 8 es de descarga.
 - **Workouts libres**: cada día elegís qué hacer. Puede haber dos o más en un día, o el mismo varias veces en la semana. Se pueden planificar para más adelante o cargar días pasados. Cada registro usa las cargas de la semana de su fecha; desde **Plan** también se puede usar otra semana.
 - **Metas semanales**: 1 tren inferior, 1 tren superior, 2 de tenis (entrenamiento o partido) y 1 de 4×4. Son una guía.
 - **Aviso de carga**: si un workout intenso (tren inferior, tenis o 4×4) deja 3 días intensos seguidos, o cae el mismo día que otro intenso, la app lo avisa.
 - **Info por ejercicio** (botón ⓘ): por qué está en el plan, qué buscamos, cómo hacerlo, qué evitar y alternativas.
+- **Cambiar un ejercicio**: el botón ⇄ de cada ejercicio permite reemplazarlo por dolor, fatiga o falta de equipo (alternativas sugeridas en `js/alts.js`, u otro escrito a mano) o saltearlo ese día. Un cambio de equipo se puede recordar y se aplica solo en los workouts nuevos (se ve y se quita en **Ajustes → Cambios recordados**). Lo hecho con un cambio queda registrado con su nombre y no cuenta para la sugerencia de carga ni para los gráficos del ejercicio original.
 - **Registro por serie**: kg, reps y RPE (✓ guarda la carga objetivo si no escribiste nada). Tenis: minutos y RPE; los partidos suman resultado y ganado/perdido. 4×4: intervalos y FC. Pliometría: cm del mejor salto. Al cerrar: RPE, dolor (0–10), sueño, duración y notas.
 - **Timer integrado**:
   - descanso automático al marcar una serie, con el tiempo de ese ejercicio;
@@ -38,7 +41,7 @@ Sin dependencias ni build: HTML + CSS + JavaScript (módulos ES). Pensada para u
 
 | Workout | Día sugerido | Contenido |
 |---|---|---|
-| Fuerza tren inferior + potencia | Lunes | Dos complejos pliométricos, **clean & jerk** desde colgado, y superseries: trap bar 3×5 + push ups, bulgarian 3×6 + pull ups, Nordic curl + core, trío gemelos + Copenhagen + sóleo (≈65 min) |
+| Fuerza tren inferior + potencia | Lunes | Dos complejos pliométricos, **clean & jerk** desde colgado, y superseries: trap bar 3×5 + push ups, bulgarian 3×6 + pull ups, Nordic curl + core, Copenhagen (≈60 min) |
 | Tenis · entrenamiento | Martes | Minutos, RPE y notas |
 | Fuerza tren superior + core | Miércoles | Balón medicinal rotacional + rotación externa, superseries por estación: push press + chin ups (rack), landmine press + remo con mancuerna, dips + face pull con banda (paralelas), core. Sin bench ni poleas (≈50 min) |
 | Recuperación activa (opcional) | Jueves | Bici suave zona 2 o movilidad |
@@ -56,9 +59,10 @@ Los cambios respecto del plan original están en la app, en **Ajustes → Guía 
 
 ## Estructura
 
-- `js/plan.js`: workouts, ejercicios, tipos de bloque (`BLOCK_TYPES`, con sus workouts y metas), año sugerido y guía. Cada campo puede ser un valor fijo o un array de 8 valores; el último es la semana de descarga (ver `wv`).
-- La temporada se guarda en `settings.startDate` + `settings.blocks` (`[{ id, type, weeks }]`); cada registro guarda `bid`, `btype` y `week`.
+- `js/plan.js`: workouts, ejercicios, tipos de bloque (`BLOCK_TYPES`, con sus workouts, metas y duración sugerida), orden sugerido del año y guía. Cada campo puede ser un valor fijo o un array de 8 valores; el último es la semana de descarga (ver `wv` e `isDeload`).
+- Los bloques se guardan en `settings.blocks` (`[{ id, type, start, end }]`, con `end: null` en el que está en curso, siempre el último). Cada registro guarda `bid`, `btype` y `week`, y se reasigna al bloque que cubre su fecha cuando cambian los bloques, salvo que se haya fijado a mano (`pinned`). La temporada de la 1.4.0 (bloques con semanas fijas desde `startDate`) se convierte sola.
 - `js/info.js`: el contenido del botón ⓘ, por id de ejercicio. Si agregás un ejercicio, sumá su info acá.
+- `js/alts.js`: las alternativas del botón ⇄ y los motivos de cambio. Cada registro guarda sus cambios en `subs`; los recordados están en `settings.subs`.
 - `js/store.js`: datos. Cada registro es `{ id, sid, week, date, entries, … }` en `localStorage` (`pftenis.v2`). Los datos de la versión anterior (`pftenis.v1`) se convierten la primera vez y esa clave queda como respaldo.
 - `js/app.js`: pantallas y eventos. `js/timer.js`, `js/audio.js` y `js/charts.js`: timer, sonido y gráficos.
 
