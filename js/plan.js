@@ -25,6 +25,21 @@ export const DAYS = [
 
 const W = (...v) => v; // azúcar para arrays por semana
 
+// ---------- Partes que cambian según la semana ----------
+// Ejercicios seguidos del mismo músculo (serie gigante o superserie alternada). Se descansa después del último.
+const seguidos = (block, L, items) =>
+  items.map((it, i) => {
+    const ultimo = i === items.length - 1;
+    return { track: 'load', unit: 'kg', ...it, block, ss: `${L}${i + 1}`, ...(ultimo ? { cue: `${it.cue} Después del descanso, volvé a ${L}1.` } : { rest: 0, restLabel: `sin pausa → ${L}${i + 2}` }) };
+  });
+// En las semanas `weeks` del ciclo de 8 va `special`; en las demás, `normal`.
+const segun = (slot, weeks, special, normal) => [
+  ...special.map((it) => ({ ...it, variant: { slot, weeks, special: true } })),
+  ...normal.map((it) => ({ ...it, variant: { slot, weeks, special: false } })),
+];
+const GIGANTE = [3, 4, 5, 6, 7];
+const ALTERNADA = [4, 7];
+
 // Workouts del plan. No están atados a un día ni a una cantidad fija por semana:
 // se eligen libremente cada día (2 o más por día, o el mismo varias veces en la semana).
 // `day` es solo el día sugerido. `items` son los ejercicios; su explicación está en info.js.
@@ -91,7 +106,6 @@ export const SESSIONS = {
         load: W('RPE 6 · técnica', 'RPE 6 · técnica', 'RPE 6–7', 'RPE 7', 'RPE 7', 'RPE 7', 'RPE 7', 'liviano, ≈70% de la semana 7'),
         rest: 120,
         restLabel: '2 min',
-        conditional: 'Hombro',
         cue: 'Velocidad y técnica antes que peso: si la barra se frena, bajá la carga. Semanas 1–3 con push press; desde la 4, jerk si el hombro está bien. Si molesta, hacé solo el clean.',
       },
       {
@@ -223,7 +237,6 @@ export const SESSIONS = {
         rest: 0,
         restLabel: 'sin pausa → P2',
         cue: 'De perfil a la pared: cargá la cadera de atrás y lanzá rotando cadera y tronco, con los brazos casi extendidos. A la altura de la cadera, nunca por encima del hombro. Solo si el hombro está completamente indoloro.',
-        conditional: 'Hombro',
       },
       {
         id: 'banda',
@@ -310,7 +323,6 @@ export const SESSIONS = {
         name: 'Dips (fondos)',
         track: 'load',
         unit: 'kg',
-        conditional: 'Hombro',
         sets: W(3, 3, 3, 3, 3, 3, 3, 2),
         reps: W('8', '8', '8', '10', '10', '10', '10', '6'),
         load: 'Peso corporal (anotá lastre en kg si usás)',
@@ -510,7 +522,7 @@ export const SESSIONS = {
     title: 'Hipertrofia inferior A · bilateral',
     short: 'Hipertrofia A',
     kind: 'gym',
-    day: 'lun',
+    day: 'mie',
     intense: true,
     est: 65,
     desc: 'Sentadilla, peso muerto rumano, Nordic y goblet con talones elevados, con un complejo pliométrico corto.',
@@ -587,11 +599,11 @@ export const SESSIONS = {
     title: 'Hipertrofia inferior B · unilateral',
     short: 'Hipertrofia B',
     kind: 'gym',
-    day: 'jue',
+    day: 'sab',
     intense: true,
     est: 60,
-    desc: 'Bulgarian, step-up, hip thrust, curl femoral y Copenhagen, con un complejo pliométrico corto.',
-    note: 'El trabajo a una pierna es el más parecido a la cancha. El bulgarian y el hip thrust van solos, con descanso completo. Las superseries juntan ejercicios que no compiten: step-up + Copenhagen en el mismo banco, y curl femoral + pull ups.',
+    desc: 'Bulgarian, step-up, hip thrust, curl femoral y Copenhagen, con un complejo pliométrico corto. Semanas 4 y 7: superserie alternada de cuádriceps.',
+    note: 'Va el sábado, lejos de la clase del martes. Si el tenis del viernes te dejó cansado, sacá una serie por ejercicio. El trabajo a una pierna es el más parecido a la cancha. El bulgarian y el hip thrust van solos, con descanso completo. Las superseries juntan ejercicios que no compiten: step-up + Copenhagen en el mismo banco, y curl femoral + pull ups.',
     items: [
       { id: 'cal_lun', block: 'Calentamiento', name: 'Bici + movilidad tobillo/cadera + activación glúteos', track: 'check', sets: 1, work: 600, reps: '10 min', load: 'Suave', rest: 0, restLabel: '—', cue: 'Preparar, no fatigar.' },
       { id: 'plio2', block: 'Mantener la chispa', name: 'Complejo 2: lateral reactivo + frenada + aceleración', track: 'check', sets: 2, reps: '4 rebotes + 1 frenada + 5 m, por lado', load: 'Peso corporal', rest: 90, restLabel: '90 s', cue: 'Solo 2 series, con calidad. Rebotar, frenar, salir.' },
@@ -612,24 +624,37 @@ export const SESSIONS = {
         restLabel: '2 min',
         cue: 'Va solo: es el principal del día y las mancuernas cansan el agarre. Más reps y menos peso que en fuerza. Bajada en 2 s. Hacé las dos piernas y después descansá. La última serie puede llegar a RPE 8–9 (1–2 reps en reserva).',
       },
-      {
-        id: 'stepup',
-        block: 'Superserie A · Step-up + Copenhagen (banco)',
-        ss: 'A1',
-        name: 'Step-up alto con mancuernas',
-        track: 'load',
-        main: true,
-        step: 2.5,
-        unit: 'kg c/u',
-        sets: W(3, 3, 3, 3, 3, 3, 3, 2),
-        reps: '10 por lado',
-        repsN: 10,
-        load: W('RPE 7', 'RPE 7,5', 'RPE 8', 'RPE 8,5', 'RPE 8', 'RPE 8,5', 'RPE 9', '≈70% · descarga'),
-        rest: 0,
-        restLabel: 'sin pausa → A2',
-        cue: 'Banco a la altura de la rodilla. Subí empujando con la pierna de arriba, sin impulsarte con la de abajo, y bajá en 2 s.',
-      },
-      { id: 'copenhagen', block: 'Superserie A · Step-up + Copenhagen (banco)', ss: 'A2', name: 'Copenhagen plank', track: 'time', sets: W(2, 2, 3, 3, 3, 3, 3, 2), work: W(20, 25, 25, 30, 30, 30, 30, 20), sides: 2, reps: W('20 s por lado', '25 s por lado', '25 s por lado', '30 s por lado', '30 s por lado', '30 s por lado', '30 s por lado', '20 s por lado'), load: 'Peso corporal', rest: 75, restLabel: '75 s', cue: 'En el mismo banco del step-up. Si molesta la ingle, apoyá la rodilla. Después del descanso, volvé a A1.' },
+      ...segun(
+        'cuadriceps',
+        ALTERNADA,
+        [
+          ...seguidos('Superserie alternada · Cuádriceps (rack)', 'C', [
+            { id: 'alt_frontal', name: 'Sentadilla frontal', sets: 4, reps: '5', repsN: 5, load: 'RPE 7 · un peso con el que harías 8', cue: 'Topes del rack puestos. Arrancá con cerca del 65% de lo que usás en la trasera. Si el tronco se va hacia adelante, terminó: no hagas más vueltas.' },
+            { id: 'alt_spanish', name: 'Spanish squat con banda', track: 'reps', sets: 4, reps: '25–30', load: 'RPE 8 · sin peso', rest: 60, restLabel: '60 s', cue: 'Banda gruesa atada al rack, detrás de las rodillas. Tibias verticales, tronco derecho, sin parar.' },
+          ]),
+          { id: 'copenhagen', block: 'Aductores', name: 'Copenhagen plank', track: 'time', sets: W(2, 2, 3, 3, 3, 3, 3, 2), work: W(20, 25, 25, 30, 30, 30, 30, 20), sides: 2, reps: W('20 s por lado', '25 s por lado', '25 s por lado', '30 s por lado', '30 s por lado', '30 s por lado', '30 s por lado', '20 s por lado'), load: 'Peso corporal', rest: 45, restLabel: '45 s', cue: 'Si molesta la ingle, apoyá la rodilla.' },
+        ],
+        [
+          {
+            id: 'stepup',
+            block: 'Superserie A · Step-up + Copenhagen (banco)',
+            ss: 'A1',
+            name: 'Step-up alto con mancuernas',
+            track: 'load',
+            main: true,
+            step: 2.5,
+            unit: 'kg c/u',
+            sets: W(3, 3, 3, 3, 3, 3, 3, 2),
+            reps: '10 por lado',
+            repsN: 10,
+            load: W('RPE 7', 'RPE 7,5', 'RPE 8', 'RPE 8,5', 'RPE 8', 'RPE 8,5', 'RPE 9', '≈70% · descarga'),
+            rest: 0,
+            restLabel: 'sin pausa → A2',
+            cue: 'Banco a la altura de la rodilla. Subí empujando con la pierna de arriba, sin impulsarte con la de abajo, y bajá en 2 s.',
+          },
+          { id: 'copenhagen', block: 'Superserie A · Step-up + Copenhagen (banco)', ss: 'A2', name: 'Copenhagen plank', track: 'time', sets: W(2, 2, 3, 3, 3, 3, 3, 2), work: W(20, 25, 25, 30, 30, 30, 30, 20), sides: 2, reps: W('20 s por lado', '25 s por lado', '25 s por lado', '30 s por lado', '30 s por lado', '30 s por lado', '30 s por lado', '20 s por lado'), load: 'Peso corporal', rest: 75, restLabel: '75 s', cue: 'En el mismo banco del step-up. Si molesta la ingle, apoyá la rodilla. Después del descanso, volvé a A1.' },
+        ]
+      ),
       {
         id: 'hipthrust',
         block: 'Hip thrust',
@@ -680,7 +705,7 @@ export const SESSIONS = {
       { id: 'salto_h', block: 'Potencia', name: 'Complejo 1: pogo + frontal + lateral', track: 'distance', unit: 'cm', sets: 2, reps: '8 pogos + 2 frontales + 2 laterales por lado', load: 'Peso corporal', rest: 90, restLabel: '90 s', cue: 'Corto y explosivo. Anotá el mejor salto frontal (cm).' },
       { id: 'trapbar', block: 'Trap bar', name: 'Trap bar deadlift', track: 'load', main: true, step: 5, unit: 'kg', sets: 2, reps: '3', repsN: 3, load: 'RPE 7 · cerca de tu carga de 5 reps', rest: 150, restLabel: '2–3 min', cue: 'Pocas reps, rápidas y con técnica impecable. Va solo y con descanso completo.' },
       { id: 'bss', block: 'Superserie A · Bulgarian + landmine press', ss: 'A1', name: 'Bulgarian split squat', track: 'load', main: true, step: 2.5, unit: 'kg c/u', sets: 2, reps: '5 por lado', repsN: 5, load: 'RPE 7', rest: 45, restLabel: '45 s → A2', cue: 'Carga por mancuerna; control y equilibrio.' },
-      { id: 'landmine', block: 'Superserie A · Bulgarian + landmine press', ss: 'A2', name: 'Landmine press a un brazo', track: 'load', main: true, step: 2.5, unit: 'kg', sets: 2, reps: '6 por lado', repsN: 6, load: 'RPE 7', rest: 90, restLabel: '90 s', conditional: 'Hombro', cue: 'Empuje en diagonal, amable con el hombro. Piernas y empuje no compiten. Después del descanso, volvé a A1.' },
+      { id: 'landmine', block: 'Superserie A · Bulgarian + landmine press', ss: 'A2', name: 'Landmine press a un brazo', track: 'load', main: true, step: 2.5, unit: 'kg', sets: 2, reps: '6 por lado', repsN: 6, load: 'RPE 7', rest: 90, restLabel: '90 s', cue: 'Empuje en diagonal, amable con el hombro. Piernas y empuje no compiten. Después del descanso, volvé a A1.' },
       { id: 'nordic', block: 'Superserie B · Nordic + pull ups', ss: 'B1', name: 'Nordic curl', track: 'reps', sets: 2, reps: '4', load: 'Peso corporal', rest: 0, restLabel: 'sin pausa → B2', cue: 'Dosis mínima para mantener la protección del isquio.' },
       { id: 'pullups', block: 'Superserie B · Nordic + pull ups', ss: 'B2', name: 'Pull ups', track: 'load', unit: 'kg', sets: 2, reps: '5', load: 'Peso corporal (anotá lastre en kg si usás)', rest: 120, restLabel: '2 min', cue: 'RPE 7. Después del descanso, volvé a B1.' },
       { id: 'copenhagen', block: 'Aductores', name: 'Copenhagen plank', track: 'time', sets: 2, work: 25, sides: 2, reps: '25 s por lado', load: 'Peso corporal', rest: 45, restLabel: '45 s', cue: 'Si molesta la ingle, apoyá la rodilla.' },
@@ -706,32 +731,83 @@ export const SESSIONS = {
 
 };
 
+// ---------- Tren superior del bloque de hipertrofia ----------
+// Comparte ejercicios con otros workouts (mismo id, mismo historial). Los de la serie gigante y la superserie
+// alternada llevan id propio: se hacen con fatiga y no tienen que mezclarse con la sugerencia de carga normal.
+const de = (sid, id, cambios = {}) => {
+  const { ss, ...it } = SESSIONS[sid].items.find((x) => x.id === id);
+  return { ...it, ...cambios };
+};
+const S_GIG = W(2, 2, 2, 2, 2, 3, 3, 2);
+SESSIONS.hip_sup = {
+  title: 'Hipertrofia superior · hombros y espalda',
+  short: 'Hipertrofia sup.',
+  kind: 'gym',
+  day: 'lun',
+  est: 60,
+  desc: 'Hombros (en serie gigante de la semana 3 a la 7), chin ups, landmine press + remo y push ups + face pull. Semanas 4 y 7: superserie alternada de espalda.',
+  note: 'Va el lunes, lo más lejos posible del tenis del viernes. Si el hombro está cargado o molesta, hacé los hombros de la semana 1 en lugar de la serie gigante, y en la clase del martes sacá menos.',
+  items: [
+    { ...de('superior', 'medball'), ss: 'P1' },
+    { ...de('superior', 'banda'), ss: 'P2' },
+    ...segun(
+      'hombros',
+      GIGANTE,
+      seguidos('Serie gigante · Hombros', 'G', [
+        { id: 'gig_press', name: 'Barbell shoulder press', sets: S_GIG, reps: '6–8', repsN: 6, load: 'RPE 7', cue: 'De pie y estricto, sin piernas. Pará con 3 reps en reserva: faltan tres ejercicios. Solo sin dolor.' },
+        { id: 'gig_push', name: 'BB push press', sets: S_GIG, reps: '4–6', repsN: 4, load: 'RPE 8 · la misma barra', cue: 'Sin soltar la barra: ahora ayudan las piernas. Cortá cuando la barra se frene.' },
+        { id: 'gig_highpull', name: 'BB high pull', sets: S_GIG, reps: '6–8', repsN: 6, load: 'RPE 7–8 · la misma barra', cue: 'Desde colgado, agarre más ancho que los hombros. La fuerza sale de la cadera; los codos suben hasta la altura del hombro, no más. Si molesta, cambialo por face pull.' },
+        { id: 'gig_lateral', name: 'Dumbbell lateral raise', unit: 'kg c/u', sets: S_GIG, reps: '12–15', repsN: 12, load: 'RPE 8', rest: 150, restLabel: '2–3 min', cue: 'Livianos, sin impulso y hasta la altura del hombro. La tercera vuelta (semanas 6 y 7), solo si no hubo molestias ni en el gimnasio ni en el saque.' },
+      ]),
+      [
+        de('superior', 'pushpress', { block: 'Hombros', rest: 120, restLabel: '2 min' }),
+        { id: 'lateral', block: 'Hombros', name: 'Vuelos laterales con mancuernas', track: 'load', unit: 'kg c/u', sets: W(3, 3, 3, 3, 3, 3, 3, 2), reps: '12–15', repsN: 12, load: W('RPE 8', 'RPE 8', 'RPE 8', 'RPE 8', 'RPE 8', 'RPE 8', 'RPE 8', 'RPE 6 · descarga'), rest: 60, restLabel: '60 s', cue: 'Hasta la altura del hombro, bajando en 2 s y sin impulso.' },
+      ]
+    ),
+    ...segun(
+      'espalda',
+      ALTERNADA,
+      seguidos('Superserie alternada · Espalda (rack)', 'E', [
+        { id: 'alt_chin', name: 'Chin ups', sets: 4, reps: '5', repsN: 5, load: 'RPE 7 · con lastre si te sobran reps', cue: 'Tienen que quedarte 3 reps. Si hacés menos de 8 seguidas, usá banda. Si no salen las 5, terminá ahí.' },
+        { id: 'alt_pulldown', name: 'Pulldown con banda, brazos estirados', track: 'reps', sets: 4, reps: '25–30', load: 'RPE 8 · banda liviana', rest: 60, restLabel: '60 s', cue: 'Banda en la barra del rack. De la altura de la cara a los muslos, sin parar y sin doblar los codos.' },
+      ]),
+      [de('superior', 'chinups', { block: 'Espalda', rest: 120, restLabel: '2 min', cue: 'RPE 7–8, recorrido completo y sin balanceo. Si sobran reps, sumá lastre.' })]
+    ),
+    { ...de('superior', 'landmine', { block: 'Superserie A · Landmine press + remo con mancuerna', restLabel: '45 s → A2' }), ss: 'A1' },
+    { ...de('superior', 'remo_mb', { block: 'Superserie A · Landmine press + remo con mancuerna', cue: 'Mano y rodilla apoyadas en un banco, espalda plana. Sin girar el tronco. Después del descanso, volvé a A1.' }), ss: 'A2' },
+    { ...de('inferior', 'pushups', { block: 'Superserie B · Push ups + face pull', rest: 0, restLabel: 'sin pausa → B2', cue: 'RPE 8, con las escápulas libres. Si molesta el hombro, manos elevadas.' }), ss: 'B1' },
+    { ...de('superior', 'facepull', { block: 'Superserie B · Push ups + face pull', cue: 'Banda a la altura de la cara, codos altos. Después del descanso, volvé a B1.' }), ss: 'B2' },
+  ],
+};
+
 // Orden de todos los workouts (para ordenar listas).
-export const SESSION_ORDER = ['inferior', 'hip_a', 'mant', 'tenis', 'tecnico', 'superior', 'hip_b', 'circuito', 'recup', 'partido', 'cardio'];
+export const SESSION_ORDER = ['inferior', 'hip_a', 'mant', 'tenis', 'tecnico', 'superior', 'hip_sup', 'hip_b', 'circuito', 'recup', 'partido', 'cardio'];
 
 // ---------- Bloques del año ----------
 // Cada bloque tiene sus workouts y sus metas semanales. Los ejercicios con progresión usan arrays de 8
 // valores; el último es la descarga (ver wv). La temporada es una lista de bloques seguidos (store.js).
 export const BLOCK_TYPES = {
   hipertrofia: {
-    name: 'Hipertrofia inferior',
+    name: 'Hipertrofia',
     short: 'Hipertrofia',
     color: '#c58cff',
     weeks: 8,
     suggest: '6–8 semanas; la 8 es de descarga.',
     deload: true,
-    desc: 'Masa muscular en piernas: más volumen, 8–12 reps. Pocos torneos: un tenis técnico y uno intenso por semana.',
-    sessions: ['hip_a', 'tecnico', 'superior', 'hip_b', 'tenis', 'partido', 'recup', 'cardio'],
+    desc: 'Masa muscular: dos días de piernas y uno de hombros y espalda, alrededor de la clase del martes y el tenis del viernes.',
+    sessions: ['hip_sup', 'tecnico', 'hip_a', 'tenis', 'hip_b', 'partido', 'recup'],
+    days: { tecnico: 'mar', tenis: 'vie' }, // día sugerido, si en este bloque es otro
     targets: [
       { key: 'inferior', label: 'Tren inferior', sids: ['hip_a', 'hip_b'], n: 2 },
-      { key: 'superior', label: 'Tren superior', sids: ['superior'], n: 1 },
+      { key: 'superior', label: 'Tren superior', sids: ['hip_sup', 'superior'], n: 1 },
       { key: 'tecnico', label: 'Tenis técnico', sids: ['tecnico'], n: 1 },
       { key: 'tenis', label: 'Tenis intenso', sids: ['tenis', 'partido'], n: 1 },
     ],
     tips: [
-      'Lunes hipertrofia A, miércoles tenis técnico, jueves hipertrofia B y el tenis intenso el sábado: 48 h o más después de piernas.',
+      'Lunes tren superior, martes clase, miércoles piernas A, viernes tenis y sábado piernas B. Jueves y domingo, libres o bici suave. Así quedan 48 h entre piernas A y el tenis del viernes, y 72 h entre piernas B y la clase.',
+      'Semanas 3 a 7: serie gigante de hombros. Semanas 4 y 7: superseries alternadas de espalda y de cuádriceps. Si llegás muy cansado, son lo primero que se saca.',
       'Las 2 primeras semanas dan agujetas fuertes: si llegás muy cargado, sacá una serie por ejercicio.',
-      'El 4×4 es opcional en este bloque; si lo hacés, que no caiga el día antes del tenis intenso.',
+      'Sin 4×4 en este bloque: con dos días de piernas y dos de tenis ya hay bastante. Si querés hacer uno, está en "Otros workouts".',
       'Esfuerzo en olas: semanas 1–4 de RPE 7 a 8,5 y semanas 5–7 de 7,5 a 9; la 8 es descarga. Sentadilla y rumano nunca pasan de 8,5.',
       'Para crecer: proteína 1,6–2,2 g por kilo por día, en comidas de 30–40 g; creatina 3–5 g por día; un superávit chico (a esta edad se gana grasa más fácil que músculo) y 7–9 h de sueño.',
     ],
@@ -857,9 +933,21 @@ export function resolveItem(item, week, blk = null) {
   return out;
 }
 
-export function sessionFor(sid, week, blk = null) {
+// Con un registro, si ya hay algo anotado en una de las variantes, se muestra esa aunque la semana cambie
+// (por mover la fecha, corregir el inicio del bloque o venir de una versión anterior del plan).
+export function sessionFor(sid, week, blk = null, log = null) {
   const s = SESSIONS[sid];
-  return { ...s, items: s.items.map((it) => resolveItem(it, week, blk)) };
+  const enCiclo = ((Math.max(week || 1, 1) - 1) % WEEKS) + 1;
+  const used = (id) => !!log?.entries?.[id]?.sets?.some((x) => x.done || x.kg || x.reps);
+  const elegida = {};
+  for (const { variant } of s.items) {
+    if (!variant || variant.slot in elegida) continue;
+    const ids = (sp) => s.items.filter((x) => x.variant?.slot === variant.slot && x.variant.special === sp).map((x) => x.id);
+    const hecho = (sp) => ids(sp).some((id) => !ids(!sp).includes(id) && used(id));
+    const toca = variant.weeks.includes(enCiclo);
+    elegida[variant.slot] = !hecho(toca) && hecho(!toca) ? !toca : toca;
+  }
+  return { ...s, items: s.items.filter((it) => !it.variant || it.variant.special === elegida[it.variant.slot]).map((it) => resolveItem(it, week, blk)) };
 }
 
 // Workout que contiene un ejercicio (el primero, si está en varios).
@@ -878,7 +966,7 @@ export function findItem(id) {
 export const GUIDE = [
   ['Bloques', 'Elegís qué bloque hacer y desde qué día (Plan → Bloques). Dura hasta que lo termines o empieces otro. Orden sugerido para el año: hipertrofia (6–8 semanas, cuando hay pocos torneos) → fuerza y potencia (8) → mantenimiento durante los torneos, con 1–2 semanas de transición entre medio.'],
   ['Semanas dentro de un bloque', 'Se cuentan desde el día en que lo empezaste. En hipertrofia y fuerza la semana 8 es de descarga. Si seguís más allá, se mantiene la estructura de la semana 7, la carga la sigue sugiriendo el RPE y la descarga vuelve cada 8 semanas.'],
-  ['Hipertrofia', 'Dos sesiones de piernas (A bilateral, B unilateral) con 8–15 reps. Cada sesión tiene un ejercicio de cadera y uno de rodilla para los isquios. El esfuerzo sube en olas de RPE 7 a 9, sin llegar al fallo. Uno de los tenis pasa a clase técnica. Mantené 2 series de pliometría para no perder velocidad.'],
+  ['Hipertrofia', 'Un día de hombros y espalda, y dos sesiones de piernas (A bilateral, B unilateral) con 8–15 reps. Cada sesión tiene un ejercicio de cadera y uno de rodilla para los isquios. El esfuerzo sube en olas de RPE 7 a 9, sin llegar al fallo. Uno de los tenis pasa a clase técnica. Mantené 2 series de pliometría para no perder velocidad.'],
   ['Torneos', 'Una sesión de fuerza corta y pesada por semana, lejos del partido (ideal 72 h). Si llegás cargado, recortá el gimnasio, no el tenis.'],
   ['Distribución semanal', 'Las metas por semana dependen del bloque (se ven arriba de cada semana). En fuerza y potencia: 1 tren inferior, 1 tren superior, 2 de tenis y 1 de 4×4, más una recuperación opcional. Elegís libremente qué hacer cada día: podés hacer dos o más en un día, o repetir un workout en la semana.'],
   ['Cómo ordenarlos', 'Son intensos el tren inferior, el tenis y el 4×4. Evitá 3 días intensos seguidos (la app te avisa). Si hacés dos en un día, conviene tenis primero y gimnasio después, con varias horas en el medio, o sumar al tenis el tren superior en vez del inferior. Si repetís tren inferior o superior, dejá 48 h entre uno y otro. Guardá al menos un día de descanso completo.'],
@@ -888,6 +976,8 @@ export const GUIDE = [
   ['Norwegian 4×4', 'Calentamiento 10 min; intervalos fuertes pero controlados (RPE 8–9, ≈85–95% FC máx), con 3 min suaves entre ellos; vuelta a la calma 5 min. No es un sprint máximo.'],
   ['Activación antes del tenis', 'Antes de entrenar o jugar, 8–10 min de movilidad, split-step, desplazamientos laterales y 3–4 aceleraciones cortas.'],
   ['Superseries', 'El ejercicio que manda en cada día va solo, con 2–3 min de descanso: clean & jerk, trap bar, sentadilla, rumano y, en hipertrofia B, bulgarian y hip thrust. Las superseries juntan ejercicios que no compiten: ni los mismos músculos, ni el agarre, ni el tronco que sostiene la carga. En el tren superior se combinan empuje y tirón, que mantienen el rendimiento de los dos.'],
+  ['Serie gigante de hombros', 'En hipertrofia, semanas 3 a 7: barbell shoulder press, push press, high pull y dumbbell lateral raise sin descansar; después, 2–3 min de pausa. Son 2 vueltas, y 3 en las semanas 6 y 7 solo si el hombro no molestó. Los tres primeros van con la misma barra, sin cambiar discos: el peso lo define el shoulder press. Dejá las mancuernas al lado. Si aparece dolor, se corta ese día; si se repite, consultá al kinesiólogo antes de seguir.'],
+  ['Superseries alternadas', 'En hipertrofia, semanas 4 y 7: 5 reps pesadas y 25–30 muy livianas del mismo músculo, 4 vueltas con 1 minuto entre ellas. Una es de espalda (chin ups + pulldown con banda) y otra de cuádriceps (sentadilla frontal + Spanish squat). Son duras: si llegás cansado o dolorido, hacé 2 o 3 vueltas. Si tu gimnasio tiene prensa y extensión de cuádriceps, son buenas alternativas: están en ⇄.'],
   ['Pliometría', 'Va al principio, con descanso completo. Cortá la serie cuando el aterrizaje hace ruido o la distancia baja: cansado no entrenás potencia.'],
   ['Clean & jerk', 'Semanas 1–3: técnica, con push press. Desde la 4, jerk si el hombro está bien. Si molesta arriba de la cabeza, hacé solo el clean. El snatch no está incluido porque le exige más al hombro.'],
   ['Semana 8', 'Descarga: menos series en accesorios y cargas más livianas en los principales. Mantener algo de velocidad solo si estás fresco.'],
@@ -901,6 +991,7 @@ export const GUIDE = [
 ];
 
 export const CHANGES = [
+  ['Hipertrofia con serie gigante y superseries alternadas', 'Nuevo tren superior del bloque, con serie gigante de hombros (semanas 3 a 7). En las semanas 4 y 7 se suman superseries alternadas de espalda y de cuádriceps. La semana se ordena alrededor de la clase del martes y el tenis del viernes, sin 4×4. Las piernas del lunes pasan al miércoles y las del jueves, al sábado.'],
   ['Superseries con criterio', 'Trap bar, sentadilla, rumano, bulgarian (hipertrofia B) y hip thrust van solos y con descanso completo. Las superseries quedan para ejercicios que no compiten: bulgarian + push ups y Nordic + pull ups en fuerza, Nordic + goblet y step-up + Copenhagen en hipertrofia, curl femoral + pull ups en el día B. El core va al final. Las sesiones duran casi lo mismo.'],
   ['Cambiar un ejercicio en el momento', 'Botón ⇄ en cada ejercicio: elegís el motivo (dolor, fatiga o equipo) y una alternativa, escribís otro o lo salteás. Los cambios de equipo se pueden recordar para las próximas veces. Lo hecho con un cambio no se mezcla con la progresión del ejercicio original.'],
   ['Hipertrofia: más isquios y cuádriceps', 'Curl femoral en el día B (isquios dos veces por semana) y goblet con talones elevados en el día A. El esfuerzo sube en olas de RPE 7 a 9. Basado en la evidencia actual y en artículos de T-Nation.'],

@@ -71,7 +71,6 @@ body.has-timer .page { padding-bottom: calc(var(--safe-bottom) + var(--tabbar-h)
 }
 .tag.deload { background: #12303d; color: #8fdcff; }
 .tag.new { background: var(--accent-soft); color: var(--accent); }
-.tag.cond { background: #3a2a12; color: #ffc46b; }
 .tag.opt { background: var(--surface-3); color: var(--muted); }
 .tag.ss { background: #1d2f45; color: #8cc4ff; font-variant-numeric: tabular-nums; }
 

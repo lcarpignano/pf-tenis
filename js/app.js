@@ -7,7 +7,7 @@ import { startTimer, stopTimer, onTimer, restoreTimer, active as activeTimer, wa
 import { lineChart, barChart, wireCharts } from './charts.js';
 
 const view = document.getElementById('view');
-const VERSION = '1.5.1';
+const VERSION = '1.6.0';
 
 // ---------- Utilidades ----------
 
@@ -139,7 +139,7 @@ function logCard(l, { big = false, showDate = false } = {}) {
   const label = [state, showDate ? dayShort(l.date) : '', l.bid !== own.block.id || l.week !== own.week ? weekLabel(S.blockOfLog(l), l.week).toLowerCase() : ''].filter(Boolean).join(' · ');
   const mins = S.sessionMinutes(l);
   const rpe = S.sessionRpe(l);
-  const meta = done ? [S.matchResult(l), mins ? `${mins} min` : '', rpe ? `RPE ${dec(rpe)}` : ''].filter(Boolean).join(' · ') || 'Sin detalles' : countItems(s);
+  const meta = done ? [S.matchResult(l), mins ? `${mins} min` : '', rpe ? `RPE ${dec(rpe)}` : ''].filter(Boolean).join(' · ') || 'Sin detalles' : countItems(sessionFor(l.sid, l.week, S.blockOfLog(l), l));
   return `
   <a class="day-card kind-${s.kind}${big ? ' big' : ''} ${cls}" href="#/l/${l.id}">
     ${kindIcon(s.kind)}
@@ -157,14 +157,14 @@ function logCard(l, { big = false, showDate = false } = {}) {
 function templateCard(block, week, sid) {
   const s = SESSIONS[sid];
   const times = S.allLogs().filter((l) => l.bid === block.id && l.week === week && l.sid === sid && S.isDone(l)).length;
-  const label = times ? `Hecho ${times === 1 ? 'una vez' : `${times} veces`} esta semana` : `Sugerido: ${dayName(s.day).toLowerCase()}`;
+  const label = times ? `Hecho ${times === 1 ? 'una vez' : `${times} veces`} esta semana` : `Sugerido: ${dayName(btype(block).days?.[sid] || s.day).toLowerCase()}`;
   return `
   <a class="day-card kind-${s.kind}${times ? ' done' : ''}" href="#/s/${block.id}/${week}/${sid}">
     ${kindIcon(s.kind)}
     <div class="dc-body">
       <span class="dc-label">${esc(label)}</span>
       <h3>${esc(s.title)}</h3>
-      <p>${esc(countItems(s))}</p>
+      <p>${esc(countItems(sessionFor(sid, week, block)))}</p>
     </div>
     ${CHEV}
   </a>`;
@@ -474,7 +474,6 @@ function rxLine(it) {
 function tags(it, ctx) {
   let t = '';
   if (it.ss) t += `<span class="tag ss">${esc(it.ss)}</span>`;
-  if (it.conditional) t += `<span class="tag cond">Si ${esc(it.conditional.toLowerCase())} OK</span>`;
   if (it.optional) t += '<span class="tag opt">Opcional</span>';
   if (it.main && isDeload(ctx.block, ctx.week)) t += '<span class="tag deload">Descarga</span>';
   return t;
@@ -652,7 +651,7 @@ function renderSession(target) {
   const { week, sid } = cur;
   if (!SESSIONS[sid] || !(week >= 1) || (block.end && !log && week > block.weeks)) return (location.hash = '#/hoy');
   clearInterval(clockId);
-  const s = sessionFor(sid, week, block);
+  const s = sessionFor(sid, week, block, log);
   const running = !!log && S.isRunning(log);
   const ctx = ctxNow();
 
@@ -714,7 +713,7 @@ function rerender() {
   window.scrollTo(0, y);
 }
 
-const itemNow = (itemId) => sessionFor(cur.sid, cur.week, cur.block).items.find((x) => x.id === itemId);
+const itemNow = (itemId) => sessionFor(cur.sid, cur.week, cur.block, S.getLog(cur.id)).items.find((x) => x.id === itemId);
 const ctxNow = () => ({ id: cur.id, sid: cur.sid, block: cur.block, week: cur.week, date: cur.date });
 
 function refreshCard(itemId) {
@@ -929,7 +928,7 @@ function renderProgress(bid) {
   const lifts = mainLiftsOf(block.type)
     .map(({ id, sid }) => {
       const it = findItem(id);
-      const goalKg = Array.from({ length: W }, (_, i) => sessionFor(sid, i + 1, block).items.find((x) => x.id === id).kg);
+      const goalKg = Array.from({ length: W }, (_, i) => sessionFor(sid, i + 1, block).items.find((x) => x.id === id)?.kg);
       return lineChart({ id: `ch-${id}`, title: it.name, unit: it.unit === 'kg c/u' ? 'kg c/u' : 'kg', plan: goalKg.some((v) => v != null) ? goalKg : null, real: weeklyBest(block, id, 'kg', true), current: curWeek });
     })
     .join('');
@@ -1224,7 +1223,7 @@ view.addEventListener('click', (e) => {
   } else if (a === 'finish') {
     const logId = ensureLog();
     // Tenis y bici suave: terminar equivale a marcar la tarjeta.
-    const one = sessionFor(cur.sid, cur.week, cur.block).items.find((x) => x.track === 'session');
+    const one = sessionFor(cur.sid, cur.week, cur.block, S.getLog(cur.id)).items.find((x) => x.track === 'session');
     if (one && !S.getLog(logId).entries[one.id]?.done) {
       if (!S.getLog(logId).entries[one.id]?.min) S.setEntryField(logId, one.id, 'min', one.minutes);
       S.setEntryField(logId, one.id, 'done', true);
@@ -1322,7 +1321,7 @@ onTimer((type, { phase, ctx } = {}) => {
   const log = ctx?.logId ? S.getLog(ctx.logId) : null;
   if (!log) return;
   const { logId, itemId } = ctx;
-  const it = sessionFor(log.sid, log.week, S.blockOfLog(log)).items.find((x) => x.id === itemId);
+  const it = sessionFor(log.sid, log.week, S.blockOfLog(log), log).items.find((x) => x.id === itemId);
   if (!it) return;
   const here = cur?.id === logId;
   if (ctx.kind === 'work') {

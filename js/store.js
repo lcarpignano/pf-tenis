@@ -615,7 +615,7 @@ export function intensityHint(iso, sid, exceptId = null) {
 // Progreso de un registro: series hechas / series planificadas.
 export function completion(log) {
   if (!log) return { total: 0, done: 0, pct: 0 };
-  const s = sessionFor(log.sid, log.week, blockOfLog(log));
+  const s = sessionFor(log.sid, log.week, blockOfLog(log), log);
   let total = 0;
   let done = 0;
   for (const it of s.items) {
@@ -684,7 +684,7 @@ export function suggestion(itemId, ctx) {
   if (!last) return null;
 
   const done = sets(last);
-  const planned = sessionFor(last.sid, last.week, blockOfLog(last)).items.find((x) => x.id === itemId);
+  const planned = sessionFor(last.sid, last.week, blockOfLog(last), last).items.find((x) => x.id === itemId);
   const kg = Math.max(...done.map((x) => Number(x.kg)));
   const rpes = done.map((x) => Number(x.rpe)).filter((x) => x > 0);
   const maxRpe = rpes.length ? Math.max(...rpes) : null;
@@ -692,7 +692,7 @@ export function suggestion(itemId, ctx) {
   const allSets = done.length >= (planned?.sets || 0);
   const pain = Number(last.pain) || 0;
   const step = base.step || 2.5;
-  const target = sessionFor(ctx.sid, ctx.week, ctx.block).items.find((x) => x.id === itemId)?.kg ?? null;
+  const target = sessionFor(ctx.sid, ctx.week, ctx.block, getLog(ctx.id)).items.find((x) => x.id === itemId)?.kg ?? null;
   const when = last.date === ctx.date ? 'hoy' : `${dayNameOf(last.date).toLowerCase()} ${parseDate(last.date).getDate()}`;
   const from = `Última vez (${when}): ${fmtKg(kg)}`;
 
@@ -768,7 +768,7 @@ export function exportCSV() {
     .sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b));
   for (const log of logs) {
     const blk = blockOfLog(log);
-    const s = sessionFor(log.sid, log.week, blk);
+    const s = sessionFor(log.sid, log.week, blk, log);
     const notes = [log.sleep ? `Sueño ${log.sleep}/5` : '', log.rpe ? `RPE sesión ${log.rpe}` : '', log.notes || ''].filter(Boolean).join(' · ');
     // Ejercicios que ya no están en el plan, pero quedaron registrados.
     const extra = Object.keys(log.entries)

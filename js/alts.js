@@ -139,4 +139,15 @@ export const ALTS = {
   ],
   facepull: [A('Pájaros con mancuernas (vuelos posteriores)', 'Sin banda'), A('Y-T-W en banco inclinado', 'Sin banda')],
   core_mie: [A('Plancha lateral + dead bug', 'Sin banda o sin espacio para caminar'), A('Suitcase carry (a un brazo)', 'Molestia de hombro')],
+
+  // Hipertrofia: serie gigante y superseries alternadas
+  gig_press: [A('Landmine press a un brazo', 'Molestia de hombro'), A('Press con mancuernas agarre neutro', 'Molestia de hombro o barra ocupada')],
+  gig_push: [A('Landmine press a dos brazos', 'Molestia de hombro'), A('Push press con mancuernas', 'Barra ocupada')],
+  gig_highpull: [A('Face pull con banda', 'Molestia de hombro'), A('High pull con kettlebell', 'Barra ocupada o molestia de muñeca'), A('Encogimientos con barra', 'Molestia de hombro: solo trapecio')],
+  gig_lateral: [A('Vuelos laterales con banda', 'Mancuernas ocupadas'), A('Pájaros con mancuernas (vuelos posteriores)', 'Molestia de hombro')],
+  lateral: [A('Vuelos laterales con banda', 'Mancuernas ocupadas'), A('Pájaros con mancuernas (vuelos posteriores)', 'Molestia de hombro')],
+  alt_chin: [A('Chin ups asistidas con banda', 'Fatiga o no llegás a 8 reps'), A('Remo con mancuerna a un brazo', 'Molestia de codo u hombro')],
+  alt_pulldown: [A('Pullover en polea', 'Si hay polea alta'), A('Remo con banda', 'Molestia de hombro')],
+  alt_frontal: [A('Prensa', 'Si hay máquina, o molestia de espalda baja'), A('Sentadilla goblet con talones elevados', 'Rack ocupado o molestia de muñeca')],
+  alt_spanish: [A('Extensión de cuádriceps en máquina', 'Si hay máquina'), A('Sentadilla con peso corporal, talones elevados', 'Sin banda')],
 };
